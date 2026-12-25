@@ -1,14 +1,21 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import Lenis from 'lenis';
 import { PRESETS } from './presets';
-import { DEFAULT_THEME, readSavedTheme } from './theme';
+import { DEFAULT_THEME, readSavedPreferences, readSavedTheme } from './theme';
 import { exportTheme } from './export/manifests';
-import type { BrowserTarget, ColorMode, Locale, ThemeConfig, ThemePalette } from './types';
+import type { BackgroundPattern, BrowserTarget, EditorPreferences, Locale, ThemeConfig, ThemePalette } from './types';
 
 const BROWSER_TARGETS: { id: BrowserTarget; label: string; detail: string }[] = [
   { id: 'chrome', label: 'Chrome', detail: 'Theme · Manifest V3' },
   { id: 'firefox', label: 'Firefox', detail: 'Static theme' },
   { id: 'opera-gx', label: 'Opera GX', detail: 'GX Mod' },
+];
+
+const PATTERNS: { id: BackgroundPattern; cs: string; en: string }[] = [
+  { id: 'none', cs: 'Bez vzoru', en: 'None' },
+  { id: 'grid', cs: 'Mřížka', en: 'Grid' },
+  { id: 'dots', cs: 'Tečky', en: 'Dots' },
+  { id: 'diagonal', cs: 'Diagonála', en: 'Diagonal' },
 ];
 
 const COLOR_FIELDS: { key: keyof ThemePalette; cs: string; en: string }[] = [
@@ -38,7 +45,10 @@ const COPY = {
     appearance: 'VZHLED',
     presets: 'PŘEDVOLBY',
     colors: 'BAREVNÁ PALETA',
+    pattern: 'VZOR POZADÍ',
     typography: 'TYPOGRAFIE',
+    uiAccent: 'BARVA EDITORU',
+    studioMode: 'Přepnout vzhled editoru',
     font: 'Písmo náhledu',
     system: 'Systémové',
     arial: 'Arial',
@@ -78,7 +88,10 @@ const COPY = {
     appearance: 'APPEARANCE',
     presets: 'PRESETS',
     colors: 'COLOR PALETTE',
+    pattern: 'BACKGROUND PATTERN',
     typography: 'TYPOGRAPHY',
+    uiAccent: 'EDITOR ACCENT',
+    studioMode: 'Toggle editor appearance',
     font: 'Preview font',
     system: 'System',
     arial: 'Arial',
