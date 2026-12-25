@@ -363,9 +363,9 @@ export default function App() {
 
   const previewModeName = config.activeMode === 'dark' ? text.dark : text.light;
 
-  const exportPackage = () => {
+  const exportPackage = async () => {
     try {
-      exportTheme(config, target);
+      await exportTheme(config, target);
       setToast(text.exportReady);
     } catch (error) {
       console.error('Theme export failed:', error);
