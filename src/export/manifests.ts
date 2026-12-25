@@ -42,12 +42,14 @@ function safeName(value: string): string {
 
 async function renderPattern(
   pattern: BackgroundPattern,
-  palette: ThemePalette
+  palette: ThemePalette,
+  width = 1920,
+  height = 1080
 ): Promise<Uint8Array | null> {
   if (pattern === 'none') return null;
   const canvas = document.createElement('canvas');
-  canvas.width = 1920;
-  canvas.height = 1080;
+  canvas.width = width;
+  canvas.height = height;
   const context = canvas.getContext('2d');
   if (!context) throw new Error('Canvas 2D context is unavailable.');
 
@@ -136,8 +138,8 @@ function firefoxColors(palette: ThemePalette) {
     toolbar_field_border: palette.frame,
     toolbar_field_focus: palette.activeTab,
     toolbar_field_text_focus: palette.addressText,
-    button_background: palette.buttonBackground,
-    button_hover: palette.accent,
+    button_background_hover: palette.accent,
+    button_background_active: palette.buttonBackground,
     popup: palette.toolbar,
     popup_text: palette.toolbarText,
     ntp_background: palette.ntpBackground,
@@ -211,8 +213,8 @@ export async function buildThemeFiles(config: ThemeConfig, target: BrowserTarget
   } else if (target === 'firefox') {
     if (includePattern) {
       const [lightImage, darkImage] = await Promise.all([
-        renderPattern(pattern, config.light),
-        renderPattern(pattern, config.dark),
+        renderPattern(pattern, config.light, 1920, 200),
+        renderPattern(pattern, config.dark, 1920, 200),
       ]);
       if (lightImage) files.push({ path: 'images/theme_frame_light.png', content: lightImage });
       if (darkImage) files.push({ path: 'images/theme_frame_dark.png', content: darkImage });
