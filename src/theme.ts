@@ -1,4 +1,4 @@
-import type { ThemeConfig, ThemePalette } from './types';
+import type { EditorPreferences, ThemeConfig, ThemePalette } from './types';
 
 export const DEFAULT_THEME: ThemeConfig = {
   name: 'Graphite',
@@ -76,11 +76,11 @@ export const DEFAULT_EDITOR_PREFERENCES = {
   accent: '#b7c8bb',
 };
 
-export function readSavedPreferences() {
+export function readSavedPreferences(): EditorPreferences {
   try {
     const raw = localStorage.getItem('eshop.preferences.v1');
     if (!raw) return DEFAULT_EDITOR_PREFERENCES;
-    const value = JSON.parse(raw) as Partial<typeof DEFAULT_EDITOR_PREFERENCES>;
+    const value = JSON.parse(raw) as Partial<EditorPreferences>;
     return {
       target: value.target === 'firefox' || value.target === 'opera-gx' ? value.target : 'chrome',
       locale: value.locale === 'en' ? 'en' : 'cs',
