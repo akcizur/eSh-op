@@ -154,11 +154,13 @@ function BrowserPreview({
   target,
   palette,
   fontFamily,
+  pattern,
   copy,
 }: {
   target: BrowserTarget;
   palette: ThemePalette;
   fontFamily: ThemeConfig['fontFamily'];
+  pattern: BackgroundPattern;
   copy: (typeof COPY)[Locale];
 }) {
   const style = {
@@ -228,7 +230,7 @@ function BrowserPreview({
         <span>Workspace</span><span>Components</span><span>Library</span>
       </div>
 
-      <div className="mock-page">
+      <div className={`mock-page pattern-${pattern}`}>
         <div className="mock-page-nav">
           <div className="mock-site-brand"><span className="mock-brand-mark">e</span> studio</div>
           <div className="mock-page-links"><span>{copy.latest}</span><span>{copy.design}</span><span>About</span></div>
