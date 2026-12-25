@@ -269,7 +269,7 @@ a { color: inherit; text-decoration: none; }
   color: var(--p-toolbar-text);
   background: var(--p-frame);
   box-shadow: 0 1px 2px rgba(0,0,0,.28), 0 14px 36px rgba(0,0,0,.2), 0 34px 80px rgba(0,0,0,.2);
-  animation: preview-enter .65s var(--ease) both;
+  animation: none;
 }
 @keyframes preview-enter { from { opacity: 0; transform: translateY(10px) scale(.995); } to { opacity: 1; transform: translateY(0) scale(1); } }
 .browser-tabbar { display: flex; height: 49px; align-items: flex-end; gap: 15px; padding: 0 15px; background: var(--p-frame); }
@@ -400,4 +400,21 @@ a { color: inherit; text-decoration: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
+
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-reveal] {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+    transition: opacity .55s var(--ease), transform .65s var(--ease);
+    will-change: opacity, transform;
+  }
+  [data-reveal].is-visible {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  .editor-section[data-reveal] {
+    transition-duration: .48s, .58s;
+  }
 }
