@@ -52,6 +52,17 @@ export function readSavedTheme(): ThemeConfig {
     return {
       ...DEFAULT_THEME,
       ...value,
+      activeMode: value.activeMode === 'light' ? 'light' : 'dark',
+      fontFamily:
+        value.fontFamily === 'arial' || value.fontFamily === 'segoe'
+          ? value.fontFamily
+          : 'system',
+      backgroundPattern:
+        value.backgroundPattern === 'none' ||
+        value.backgroundPattern === 'dots' ||
+        value.backgroundPattern === 'diagonal'
+          ? value.backgroundPattern
+          : 'grid',
       light: { ...DEFAULT_THEME.light, ...value.light },
       dark: { ...DEFAULT_THEME.dark, ...value.dark },
     };
