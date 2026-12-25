@@ -44,7 +44,9 @@ async function renderPattern(
   pattern: BackgroundPattern,
   palette: ThemePalette,
   width = 1920,
-  height = 1080
+  height = 1080,
+  backgroundColor = palette.ntpBackground,
+  foregroundColor = palette.ntpText
 ): Promise<Uint8Array | null> {
   if (pattern === 'none') return null;
   const canvas = document.createElement('canvas');
@@ -53,9 +55,9 @@ async function renderPattern(
   const context = canvas.getContext('2d');
   if (!context) throw new Error('Canvas 2D context is unavailable.');
 
-  context.fillStyle = palette.ntpBackground;
+  context.fillStyle = backgroundColor;
   context.fillRect(0, 0, canvas.width, canvas.height);
-  const [r, g, b] = rgb(palette.ntpText);
+  const [r, g, b] = rgb(foregroundColor);
   context.strokeStyle = `rgba(${r}, ${g}, ${b}, 0.095)`;
   context.fillStyle = `rgba(${r}, ${g}, ${b}, 0.12)`;
   context.lineWidth = 1;
@@ -213,8 +215,8 @@ export async function buildThemeFiles(config: ThemeConfig, target: BrowserTarget
   } else if (target === 'firefox') {
     if (includePattern) {
       const [lightImage, darkImage] = await Promise.all([
-        renderPattern(pattern, config.light, 1920, 200),
-        renderPattern(pattern, config.dark, 1920, 200),
+        renderPattern(pattern, config.light, 1920, 200, config.light.frame, config.light.toolbarText),
+        renderPattern(pattern, config.dark, 1920, 200, config.dark.frame, config.dark.toolbarText),
       ]);
       if (lightImage) files.push({ path: 'images/theme_frame_light.png', content: lightImage });
       if (darkImage) files.push({ path: 'images/theme_frame_dark.png', content: darkImage });
