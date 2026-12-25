@@ -1,1114 +1,502 @@
-import { useEffect, useRef, useState } from 'react';
-import gsap from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import Lenis from 'lenis';
-import { initHeroCanvas } from './webgl/heroCanvas';
-import { initSpecsCanvas } from './webgl/specsCanvas';
+import { PRESETS } from './presets';
+import { DEFAULT_THEME, readSavedTheme } from './theme';
+import { exportTheme } from './export/manifests';
+import type { BrowserTarget, ColorMode, Locale, ThemeConfig, ThemePalette } from './types';
 
-gsap.registerPlugin(ScrollTrigger);
+const BROWSER_TARGETS: { id: BrowserTarget; label: string; detail: string }[] = [
+  { id: 'chrome', label: 'Chrome', detail: 'Theme · Manifest V3' },
+  { id: 'firefox', label: 'Firefox', detail: 'Static theme' },
+  { id: 'opera-gx', label: 'Opera GX', detail: 'GX Mod' },
+];
 
-type FinishId = 'sage' | 'basalt' | 'glacier';
-type SizeLabel = '750 ml' | '950 ml' | '1.2 L';
+const COLOR_FIELDS: { key: keyof ThemePalette; cs: string; en: string }[] = [
+  { key: 'frame', cs: 'Rám okna', en: 'Frame' },
+  { key: 'toolbar', cs: 'Panel nástrojů', en: 'Toolbar' },
+  { key: 'activeTab', cs: 'Aktivní karta', en: 'Active tab' },
+  { key: 'inactiveTabText', cs: 'Neaktivní karty', en: 'Inactive tabs' },
+  { key: 'toolbarText', cs: 'Text panelu', en: 'Toolbar text' },
+  { key: 'addressBar', cs: 'Adresní pole', en: 'Address field' },
+  { key: 'addressText', cs: 'Text adresy', en: 'Address text' },
+  { key: 'accent', cs: 'Akcent', en: 'Accent' },
+  { key: 'ntpBackground', cs: 'Pozadí nové karty', en: 'New tab background' },
+  { key: 'ntpText', cs: 'Text nové karty', en: 'New tab text' },
+  { key: 'ntpLink', cs: 'Odkazy', en: 'Links' },
+  { key: 'buttonBackground', cs: 'Pozadí tlačítek', en: 'Button background' },
+];
 
-interface BagItem {
-  finish: FinishId;
-  size: SizeLabel;
-  price: number;
-  qty: number;
-}
-
-const FINISH_META: Record<FinishId, { name: string; dot: string }> = {
-  sage: { name: 'Alpine Sage', dot: '#48634B' },
-  basalt: { name: 'Basalt Black', dot: '#222624' },
-  glacier: { name: 'Glacier Silver', dot: '#B4BDB8' },
+const COPY = {
+  cs: {
+    eyebrow: 'BROWSER THEME STUDIO',
+    title: 'Editor vzhledu prohlížeče',
+    target: 'CÍLOVÝ PROHLÍŽEČ',
+    theme: 'TÉMA',
+    themeName: 'Název motivu',
+    description: 'Popis',
+    author: 'Autor',
+    appearance: 'VZHLED',
+    presets: 'PŘEDVOLBY',
+    colors: 'BAREVNÁ PALETA',
+    typography: 'TYPOGRAFIE',
+    font: 'Písmo náhledu',
+    system: 'Systémové',
+    arial: 'Arial',
+    segoe: 'Segoe UI',
+    light: 'Světlý',
+    dark: 'Tmavý',
+    preview: 'Živý náhled',
+    previewNote: 'Změny se promítají okamžitě',
+    reset: 'Obnovit',
+    export: 'Exportovat ZIP',
+    saved: 'Uloženo lokálně',
+    saving: 'Ukládám…',
+    exportReady: 'Balíček byl vytvořen.',
+    resetDone: 'Výchozí motiv obnoven.',
+    tabs: 'Karty',
+    address: 'Hledat nebo zadat adresu',
+    bookmarks: 'Záložky',
+    discover: 'Objevujte bez rušení.',
+    sub: 'Jeden motiv. Konzistentní prostředí napříč celým prohlížečem.',
+    read: 'Přečíst více',
+    latest: 'Pracovní prostor',
+    design: 'Design systém',
+    sample: 'Ukázková stránka',
+    colorMode: 'Barevný režim',
+    operaNotice: 'Export Opera GX vytváří GX Mod. Standardní Opera nepoužívá tento formát.',
+    exportHint: 'ZIP obsahuje manifest a stručný návod k instalaci.',
+    previewBrowser: 'Náhled rozhraní',
+  },
+  en: {
+    eyebrow: 'BROWSER THEME STUDIO',
+    title: 'Browser appearance editor',
+    target: 'TARGET BROWSER',
+    theme: 'THEME',
+    themeName: 'Theme name',
+    description: 'Description',
+    author: 'Author',
+    appearance: 'APPEARANCE',
+    presets: 'PRESETS',
+    colors: 'COLOR PALETTE',
+    typography: 'TYPOGRAPHY',
+    font: 'Preview font',
+    system: 'System',
+    arial: 'Arial',
+    segoe: 'Segoe UI',
+    light: 'Light',
+    dark: 'Dark',
+    preview: 'Live preview',
+    previewNote: 'Changes are reflected instantly',
+    reset: 'Reset',
+    export: 'Export ZIP',
+    saved: 'Saved locally',
+    saving: 'Saving…',
+    exportReady: 'Theme package created.',
+    resetDone: 'Default theme restored.',
+    tabs: 'Tabs',
+    address: 'Search or enter address',
+    bookmarks: 'Bookmarks',
+    discover: 'Discover without distraction.',
+    sub: 'One theme. A consistent environment across your browser.',
+    read: 'Read more',
+    latest: 'Workspace',
+    design: 'Design system',
+    sample: 'Sample page',
+    colorMode: 'Color mode',
+    operaNotice: 'Opera GX export creates a GX Mod. Standard Opera does not use this format.',
+    exportHint: 'The ZIP includes a manifest and a short installation guide.',
+    previewBrowser: 'Interface preview',
+  },
 };
 
-const SIZE_OPTIONS: { size: SizeLabel; price: number; scale: number }[] = [
-  { size: '750 ml', price: 42, scale: 0.94 },
-  { size: '950 ml', price: 48, scale: 1.0 },
-  { size: '1.2 L', price: 54, scale: 1.06 },
-];
+function ColorField({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <label className="color-field">
+      <span className="color-swatch-wrap">
+        <input
+          className="color-input"
+          type="color"
+          value={value}
+          onChange={(event) => onChange(event.currentTarget.value)}
+          aria-label={label}
+        />
+      </span>
+      <span className="color-copy">
+        <span className="color-label">{label}</span>
+        <span className="color-value">{value.toUpperCase()}</span>
+      </span>
+    </label>
+  );
+}
 
-const SHOWCASE_STAGES = [
-  {
-    src: 'https://www.gstatic.com/aistudio/starter-apps/flask-applet/flask-showcase-studio.webp',
-    alt: 'Material Flask standing on honed dark basalt slate in an architectural studio',
-    title: 'Alpine Sage Matte',
-    sub: 'Powder-coated 18/8 stainless steel',
-  },
-  {
-    src: 'https://www.gstatic.com/aistudio/starter-apps/flask-applet/flask-showcase-river.webp',
-    alt: 'Material Flask on a sunlit cedar picnic table beside a clear mountain river',
-    title: 'Made for the Outside',
-    sub: 'Zero condensation from morning trails to sunny riverbanks',
-  },
-  {
-    src: 'https://www.gstatic.com/aistudio/starter-apps/flask-applet/flask-showcase-trail.webp',
-    alt: 'Material Flask resting on a sunlit granite boulder overlooking golden alpine meadows',
-    title: 'Machined Steel Collar',
-    sub: 'Leakproof chug lid built to take a knock',
-  },
-  {
-    src: 'https://www.gstatic.com/aistudio/starter-apps/flask-applet/flask-showcase-lake.webp',
-    alt: 'Material Flask on a stone lakeside dock at dusk overlooking calm alpine water',
-    title: 'All-Day Carry',
-    sub: 'Built to go from sunny ridge hikes to quiet evening camp',
-  },
-];
+function BrowserPreview({
+  target,
+  palette,
+  fontFamily,
+  copy,
+}: {
+  target: BrowserTarget;
+  palette: ThemePalette;
+  fontFamily: ThemeConfig['fontFamily'];
+  copy: (typeof COPY)[Locale];
+}) {
+  const style = {
+    '--p-frame': palette.frame,
+    '--p-toolbar': palette.toolbar,
+    '--p-active-tab': palette.activeTab,
+    '--p-muted-tab': palette.inactiveTabText,
+    '--p-toolbar-text': palette.toolbarText,
+    '--p-address': palette.addressBar,
+    '--p-address-text': palette.addressText,
+    '--p-accent': palette.accent,
+    '--p-page': palette.ntpBackground,
+    '--p-page-text': palette.ntpText,
+    '--p-link': palette.ntpLink,
+    '--p-button': palette.buttonBackground,
+    '--p-font': fontFamily === 'arial'
+      ? 'Arial, sans-serif'
+      : fontFamily === 'segoe'
+        ? '"Segoe UI", sans-serif'
+        : 'system-ui, -apple-system, BlinkMacSystemFont, sans-serif',
+  } as CSSProperties;
+
+  const browserName = target === 'opera-gx' ? 'Opera GX' : target === 'firefox' ? 'Firefox' : 'Chrome';
+
+  return (
+    <div className={`browser-window browser-${target}`} style={style}>
+      <div className="browser-tabbar">
+        <div className="window-controls" aria-hidden="true">
+          <span /><span /><span />
+        </div>
+        <div className="browser-tabs" role="tablist" aria-label={copy.tabs}>
+          <div className="mock-tab is-active" role="tab" aria-selected="true">
+            <span className="mock-favicon">e</span>
+            <span>{copy.sample}</span>
+            <span className="tab-close">×</span>
+          </div>
+          <div className="mock-tab" role="tab" aria-selected="false">
+            <span className="mock-favicon secondary">A</span>
+            <span>{copy.design}</span>
+            <span className="tab-close">×</span>
+          </div>
+          <button className="mock-add-tab" type="button" aria-label="New tab">+</button>
+        </div>
+        <div className="browser-brand">{browserName}</div>
+      </div>
+
+      <div className="browser-toolbar">
+        <div className="browser-nav-actions">
+          <button type="button" aria-label="Back">‹</button>
+          <button type="button" aria-label="Forward">›</button>
+          <button type="button" aria-label="Refresh">↻</button>
+        </div>
+        <div className="mock-address">
+          <span className="address-lock">◈</span>
+          <span className="address-placeholder">eshop.studio / preview</span>
+          <span className="address-search">⌕</span>
+        </div>
+        <div className="browser-toolbar-actions">
+          <button type="button" aria-label="Bookmark">☆</button>
+          <button type="button" aria-label="Menu">•••</button>
+        </div>
+      </div>
+
+      <div className="bookmark-bar">
+        <span className="bookmark-icon">▦</span><span>{copy.bookmarks}</span>
+        <span className="bookmark-separator" />
+        <span>Workspace</span><span>Components</span><span>Library</span>
+      </div>
+
+      <div className="mock-page">
+        <div className="mock-page-nav">
+          <div className="mock-site-brand"><span className="mock-brand-mark">e</span> studio</div>
+          <div className="mock-page-links"><span>{copy.latest}</span><span>{copy.design}</span><span>About</span></div>
+          <span className="mock-profile">V</span>
+        </div>
+        <div className="mock-page-main">
+          <div className="mock-kicker"><span /> THEME COLLECTION — 01</div>
+          <h2>{copy.discover}</h2>
+          <p>{copy.sub}</p>
+          <div className="mock-page-actions">
+            <button type="button" className="mock-primary">{copy.read} <span>↗</span></button>
+            <button type="button" className="mock-secondary">Explore themes</button>
+          </div>
+          <div className="mock-page-bottom">
+            <div className="mock-stat"><strong>03</strong><span>Color systems</span></div>
+            <div className="mock-stat"><strong>12</strong><span>Theme tokens</span></div>
+            <div className="mock-stat"><strong>02</strong><span>Color modes</span></div>
+          </div>
+        </div>
+        <div className="mock-side-art" aria-hidden="true">
+          <div className="art-orbit orbit-one" />
+          <div className="art-orbit orbit-two" />
+          <div className="art-core" />
+          <span className="art-caption">E / 001</span>
+        </div>
+      </div>
+      <div className="preview-footer">
+        <span>{browserName} · {copy.previewBrowser}</span>
+        <span><i /> {copy.saved}</span>
+      </div>
+    </div>
+  );
+}
 
 export default function App() {
-  // Always open in light mode regardless of browser dark-mode preference
-  const [theme, setTheme] = useState<'dark' | 'light'>('light');
-  const [finish, setFinish] = useState<FinishId>('sage');
-  const [size, setSize] = useState<SizeLabel>('950 ml');
-  const [price, setPrice] = useState<number>(48);
-  const [activeStage, setActiveStage] = useState<number>(0);
-  const [captionBlur, setCaptionBlur] = useState<boolean>(false);
-  const [splitPct, setSplitPct] = useState<number>(50);
-  const [splitAnimate, setSplitAnimate] = useState<boolean>(false);
-  const [bag, setBag] = useState<BagItem[]>([]);
-  const [drawerOpen, setDrawerOpen] = useState<boolean>(false);
-  const [checkedOut, setCheckedOut] = useState<boolean>(false);
+  const [config, setConfig] = useState<ThemeConfig>(() => readSavedTheme());
+  const [target, setTarget] = useState<BrowserTarget>('chrome');
+  const [locale, setLocale] = useState<Locale>('cs');
+  const [toast, setToast] = useState('');
+  const [saveState, setSaveState] = useState<'saved' | 'saving'>('saved');
 
-  const heroCanvasRef = useRef<HTMLCanvasElement | null>(null);
-  const specsCanvasRef = useRef<HTMLCanvasElement | null>(null);
-  const heroStageRef = useRef<HTMLDivElement | null>(null);
-  const tiltWrapRef = useRef<HTMLDivElement | null>(null);
-  const shadowRef = useRef<HTMLDivElement | null>(null);
-  const showcaseRef = useRef<HTMLElement | null>(null);
-  const frameRefs = useRef<(HTMLElement | null)[]>([]);
-  const bentoGridRef = useRef<HTMLDivElement | null>(null);
-  const compWrapRef = useRef<HTMLDivElement | null>(null);
-  const isDraggingRef = useRef<boolean>(false);
-  const stageIdxRef = useRef<number>(0);
-  const stageTimerRef = useRef<number | null>(null);
-  const checkoutTimerRef = useRef<number | null>(null);
-  const selectedConfigRef = useRef<{
-    finish: FinishId;
-    size: SizeLabel;
-    price: number;
-  }>({ finish: 'sage', size: '950 ml', price: 48 });
+  const text = COPY[locale];
+  const palette = config[config.activeMode];
+  const activeBrowser = BROWSER_TARGETS.find((item) => item.id === target)!;
 
   useEffect(() => {
-    document.documentElement.setAttribute('data-theme', theme);
-  }, [theme]);
-
-  useEffect(() => {
-    const prefersReduced = window.matchMedia(
-      '(prefers-reduced-motion: reduce)'
-    ).matches;
-
-    const cleanupHeroGl = initHeroCanvas(heroCanvasRef.current);
-    const cleanupSpecsGl = initSpecsCanvas(specsCanvasRef.current);
-
-    let lenis: InstanceType<typeof Lenis> | null = null;
-    let lenisTicker: ((time: number) => void) | null = null;
-    if (!prefersReduced) {
-      lenis = new Lenis({
-        // Lower lerp creates a longer, more natural inertial tail after each wheel input.
-        lerp: 0.085,
-        smoothWheel: true,
-        wheelMultiplier: 0.9,
-        touchMultiplier: 1.05,
-        anchors: true,
-        autoRaf: false,
-      });
-      lenis.on('scroll', ScrollTrigger.update);
-      lenisTicker = (time: number) => {
-        lenis?.raf(time * 1000);
-      };
-      gsap.ticker.add(lenisTicker);
-      gsap.ticker.lagSmoothing(0);
-    }
-
-    let targetRotX = 0;
-    let targetRotY = 0;
-    let curRotX = 0;
-    let curRotY = 0;
-    let velX = 0;
-    let velY = 0;
-    let tiltTicker: (() => void) | null = null;
-
-    const heroStage = heroStageRef.current;
-    const onHeroMove = (e: PointerEvent) => {
-      if (!heroStage) return;
-      const rect = heroStage.getBoundingClientRect();
-      const nx = ((e.clientX - rect.left) / rect.width - 0.5) * 2;
-      const ny = ((e.clientY - rect.top) / rect.height - 0.5) * 2;
-      targetRotY = nx * 14;
-      targetRotX = -ny * 10;
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduced) return;
+    const lenis = new Lenis({ lerp: 0.1, smoothWheel: true, wheelMultiplier: 0.85 });
+    let frame = 0;
+    const raf = (time: number) => {
+      lenis.raf(time);
+      frame = requestAnimationFrame(raf);
     };
-    const onHeroLeave = () => {
-      targetRotX = 0;
-      targetRotY = 0;
-    };
-
-    if (heroStage && tiltWrapRef.current && !prefersReduced) {
-      heroStage.addEventListener('pointermove', onHeroMove);
-      heroStage.addEventListener('pointerleave', onHeroLeave);
-      tiltTicker = () => {
-        const ax = (targetRotX - curRotX) * 0.08;
-        const ay = (targetRotY - curRotY) * 0.08;
-        velX = (velX + ax) * 0.82;
-        velY = (velY + ay) * 0.82;
-        curRotX += velX;
-        curRotY += velY;
-        if (tiltWrapRef.current) {
-          tiltWrapRef.current.style.transform = `rotateX(${curRotX.toFixed(2)}deg) rotateY(${curRotY.toFixed(2)}deg)`;
-        }
-        if (shadowRef.current) {
-          shadowRef.current.style.transform = `translateX(${(-curRotY * 1.4).toFixed(1)}px) scale(${1 - Math.abs(curRotX) * 0.01})`;
-        }
-      };
-      gsap.ticker.add(tiltTicker);
-    }
-
-    const gsapCtx = gsap.context(() => {
-      if (prefersReduced) return;
-
-      const frames = frameRefs.current.filter(
-        (el): el is HTMLElement => el !== null
-      );
-      if (showcaseRef.current && frames.length === 4) {
-        // Explicit dwell + wipe cadence: caption advances only once incoming image is >= 90% revealed
-        const tl = gsap.timeline({
-          scrollTrigger: {
-            trigger: showcaseRef.current,
-            start: 'top top',
-            end: '+=280%',
-            pin: true,
-            scrub: 0.65,
-            onUpdate: (self: { progress: number }) => {
-              const t = self.progress * 3.5;
-              let nextIdx = 0;
-              if (t >= 3.07) nextIdx = 3;
-              else if (t >= 2.02) nextIdx = 2;
-              else if (t >= 0.97) nextIdx = 1;
-
-              if (nextIdx !== stageIdxRef.current) {
-                stageIdxRef.current = nextIdx;
-                setCaptionBlur(true);
-                if (stageTimerRef.current !== null) {
-                  window.clearTimeout(stageTimerRef.current);
-                }
-                stageTimerRef.current = window.setTimeout(() => {
-                  stageTimerRef.current = null;
-                  setActiveStage(nextIdx);
-                  setCaptionBlur(false);
-                }, 100);
-              }
-            },
-          },
-        });
-
-        const wipeStarts = [0.25, 1.3, 2.35];
-        frames.forEach((frame, i) => {
-          if (i === 0) return;
-          tl.fromTo(
-            frame,
-            { clipPath: 'inset(0 0 0 100%)' },
-            { clipPath: 'inset(0 0 0 0%)', ease: 'none', duration: 0.8 },
-            wipeStarts[i - 1]
-          );
-        });
-        tl.set({}, {}, 3.5);
-      }
-
-      const revealTargets = gsap.utils.toArray<HTMLElement>('[data-reveal]');
-      revealTargets.forEach((element) => {
-        const tileIndex = element.closest('.bento-grid')
-          ? Array.from(element.parentElement?.children ?? []).indexOf(element)
-          : 0;
-
-        gsap.fromTo(
-          element,
-          { autoAlpha: 0, y: 26 },
-          {
-            autoAlpha: 1,
-            y: 0,
-            duration: 0.72,
-            delay: tileIndex * 0.075,
-            ease: 'power3.out',
-            overwrite: 'auto',
-            scrollTrigger: {
-              trigger: element,
-              start: 'top 88%',
-              end: 'bottom 14%',
-              // Play on entry, reverse on exit, and repeat in both directions.
-              toggleActions: 'play reverse play reverse',
-              invalidateOnRefresh: true,
-            },
-          }
-        );
-      });
-    });
-
+    frame = requestAnimationFrame(raf);
     return () => {
-      if (stageTimerRef.current !== null) {
-        window.clearTimeout(stageTimerRef.current);
-        stageTimerRef.current = null;
-      }
-      if (checkoutTimerRef.current !== null) {
-        window.clearTimeout(checkoutTimerRef.current);
-        checkoutTimerRef.current = null;
-      }
-      cleanupHeroGl();
-      cleanupSpecsGl();
-      gsapCtx.revert();
-      if (tiltTicker) gsap.ticker.remove(tiltTicker);
-      if (lenisTicker) gsap.ticker.remove(lenisTicker);
-      lenis?.destroy();
-      heroStage?.removeEventListener('pointermove', onHeroMove);
-      heroStage?.removeEventListener('pointerleave', onHeroLeave);
+      cancelAnimationFrame(frame);
+      lenis.destroy();
     };
   }, []);
 
   useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && drawerOpen) {
-        setDrawerOpen(false);
+    setSaveState('saving');
+    const timer = window.setTimeout(() => {
+      try {
+        localStorage.setItem('eshop.theme.v1', JSON.stringify(config));
+        setSaveState('saved');
+      } catch {
+        setSaveState('saved');
+        setToast(locale === 'cs' ? 'Lokální úložiště není dostupné.' : 'Local storage is unavailable.');
       }
-    };
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [drawerOpen]);
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [config, locale]);
 
-  const selectStage = (idx: number) => {
-    stageIdxRef.current = idx;
-    setCaptionBlur(true);
-    if (stageTimerRef.current !== null) {
-      window.clearTimeout(stageTimerRef.current);
-    }
-    stageTimerRef.current = window.setTimeout(() => {
-      stageTimerRef.current = null;
-      setActiveStage(idx);
-      setCaptionBlur(false);
-    }, 110);
-    frameRefs.current.forEach((frame, i) => {
-      if (!frame) return;
-      frame.style.clipPath =
-        i <= idx ? 'inset(0 0 0 0%)' : 'inset(0 0 0 100%)';
-    });
+  useEffect(() => {
+    if (!toast) return;
+    const timer = window.setTimeout(() => setToast(''), 2600);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
+
+  const updateConfig = <K extends keyof ThemeConfig>(key: K, value: ThemeConfig[K]) => {
+    setConfig((current) => ({ ...current, [key]: value }));
   };
 
-  const updateSplit = (pct: number, animate: boolean) => {
-    const clamped = Math.max(0, Math.min(100, pct));
-    setSplitAnimate(animate);
-    setSplitPct(clamped);
+  const updateColor = (key: keyof ThemePalette, value: string) => {
+    setConfig((current) => ({
+      ...current,
+      [current.activeMode]: { ...current[current.activeMode], [key]: value },
+    }));
   };
 
-  const handleCompPointerDown = (e: {
-    currentTarget: HTMLDivElement;
-    pointerId: number;
-    clientX: number;
-  }) => {
-    isDraggingRef.current = true;
-    e.currentTarget.setPointerCapture(e.pointerId);
-    const rect = e.currentTarget.getBoundingClientRect();
-    updateSplit(((e.clientX - rect.left) / rect.width) * 100, false);
+  const applyPreset = (presetId: string) => {
+    const preset = PRESETS.find((item) => item.id === presetId);
+    if (!preset) return;
+    setConfig((current) => ({
+      ...current,
+      light: { ...preset.light },
+      dark: { ...preset.dark },
+    }));
   };
 
-  const handleCompPointerMove = (e: {
-    currentTarget: HTMLDivElement;
-    clientX: number;
-  }) => {
-    if (!isDraggingRef.current) return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    updateSplit(((e.clientX - rect.left) / rect.width) * 100, false);
-  };
+  const previewModeName = config.activeMode === 'dark' ? text.dark : text.light;
 
-  const handleCompPointerUp = () => {
-    isDraggingRef.current = false;
-  };
-
-  const selectFinish = (nextFinish: FinishId) => {
-    selectedConfigRef.current.finish = nextFinish;
-    setFinish(nextFinish);
-  };
-
-  const selectSize = (nextSize: SizeLabel, nextPrice: number) => {
-    selectedConfigRef.current.size = nextSize;
-    selectedConfigRef.current.price = nextPrice;
-    setSize(nextSize);
-    setPrice(nextPrice);
-  };
-
-  const cancelPendingCheckout = () => {
-    if (checkoutTimerRef.current !== null) {
-      window.clearTimeout(checkoutTimerRef.current);
-      checkoutTimerRef.current = null;
-      setCheckedOut(false);
+  const exportPackage = () => {
+    try {
+      exportTheme(config, target);
+      setToast(text.exportReady);
+    } catch (error) {
+      console.error('Theme export failed:', error);
+      setToast(locale === 'cs' ? 'Export se nepodařil. Zkuste to znovu.' : 'Export failed. Please try again.');
     }
   };
 
-  const addToBag = () => {
-    cancelPendingCheckout();
-    const activeCfg = selectedConfigRef.current;
-    setBag((prev) => {
-      const idx = prev.findIndex(
-        (item) =>
-          item.finish === activeCfg.finish && item.size === activeCfg.size
-      );
-      if (idx >= 0) {
-        const next = [...prev];
-        next[idx] = { ...next[idx], qty: next[idx].qty + 1 };
-        return next;
-      }
-      return [
-        ...prev,
-        {
-          finish: activeCfg.finish,
-          size: activeCfg.size,
-          price: activeCfg.price,
-          qty: 1,
-        },
-      ];
-    });
-    setDrawerOpen(true);
+  const resetTheme = () => {
+    setConfig({ ...DEFAULT_THEME, light: { ...DEFAULT_THEME.light }, dark: { ...DEFAULT_THEME.dark } });
+    setToast(text.resetDone);
   };
 
-  const updateBagQty = (idx: number, delta: number) => {
-    cancelPendingCheckout();
-    setBag((prev) => {
-      const next = [...prev];
-      const updatedQty = next[idx].qty + delta;
-      if (updatedQty <= 0) {
-        next.splice(idx, 1);
-      } else {
-        next[idx] = { ...next[idx], qty: updatedQty };
-      }
-      return next;
-    });
-  };
-
-  const handleCheckout = () => {
-    if (checkedOut) return;
-    if (checkoutTimerRef.current !== null) {
-      window.clearTimeout(checkoutTimerRef.current);
-    }
-    setCheckedOut(true);
-    checkoutTimerRef.current = window.setTimeout(() => {
-      checkoutTimerRef.current = null;
-      setBag([]);
-      setCheckedOut(false);
-      setDrawerOpen(false);
-    }, 1100);
-  };
-
-  const totalQty = bag.reduce((sum, item) => sum + item.qty, 0);
-  const totalPrice = bag.reduce((sum, item) => sum + item.price * item.qty, 0);
-  const activeScale =
-    SIZE_OPTIONS.find((s) => s.size === size)?.scale ?? 1.0;
+  const fontName = useMemo(() => {
+    if (config.fontFamily === 'arial') return text.arial;
+    if (config.fontFamily === 'segoe') return text.segoe;
+    return text.system;
+  }, [config.fontFamily, text]);
 
   return (
-    <>
-      <div className="grain-overlay" aria-hidden="true" />
-
-      <header className="site-header" id="site-header">
-        <div className="container header-inner">
-          <a href="#hero" className="brand-lockup" aria-label="Material Flask Home">
-            <svg
-              className="brand-mark"
-              width="24"
-              height="15"
-              viewBox="0 0 28 18"
-              fill="none"
-              aria-hidden="true"
-            >
-              <path
-                d="M2 16L10.5 3L16 11.5L19.5 6.5L26 16H2Z"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinejoin="round"
-              />
-            </svg>
-            <span className="brand-wordmark">Material</span>
-          </a>
-
-          <nav className="header-nav" aria-label="Primary">
-            <a href="#showcase" className="nav-link">
-              Showcase
-            </a>
-            <a href="#craft" className="nav-link">
-              Specs
-            </a>
-            <button
-              type="button"
-              className="icon-btn theme-toggle"
-              id="theme-toggle"
-              aria-label="Toggle color theme"
-              title="Switch light or dark theme"
-              onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}
-            >
-              <svg
-                id="theme-icon-sun"
-                width="19"
-                height="19"
-                viewBox="0 0 256 256"
-                fill="none"
-                aria-hidden="true"
-              >
-                <circle cx="128" cy="128" r="56" stroke="currentColor" strokeWidth="18" />
-                <line x1="128" y1="24" x2="128" y2="44" stroke="currentColor" strokeWidth="18" strokeLinecap="round" />
-                <line x1="128" y1="212" x2="128" y2="232" stroke="currentColor" strokeWidth="18" strokeLinecap="round" />
-                <line x1="24" y1="128" x2="44" y2="128" stroke="currentColor" strokeWidth="18" strokeLinecap="round" />
-                <line x1="212" y1="128" x2="232" y2="128" stroke="currentColor" strokeWidth="18" strokeLinecap="round" />
-                <line x1="54" y1="54" x2="68" y2="68" stroke="currentColor" strokeWidth="18" strokeLinecap="round" />
-                <line x1="188" y1="188" x2="202" y2="202" stroke="currentColor" strokeWidth="18" strokeLinecap="round" />
-                <line x1="54" y1="202" x2="68" y2="188" stroke="currentColor" strokeWidth="18" strokeLinecap="round" />
-                <line x1="188" y1="68" x2="202" y2="54" stroke="currentColor" strokeWidth="18" strokeLinecap="round" />
-              </svg>
-              <svg
-                id="theme-icon-moon"
-                width="19"
-                height="19"
-                viewBox="0 0 256 256"
-                fill="none"
-                aria-hidden="true"
-              >
-                <path
-                  d="M210.69 158.18A96.78 96.78 0 0 1 192 160 96.11 96.11 0 0 1 96 64a96.78 96.78 0 0 1 1.82-18.69A96.04 96.04 0 1 0 210.69 158.18Z"
-                  stroke="currentColor"
-                  strokeWidth="18"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-            </button>
-            <button
-              type="button"
-              className="icon-btn bag-trigger"
-              id="bag-trigger"
-              aria-label="Open order bag"
-              onClick={() => setDrawerOpen(true)}
-            >
-              <svg
-                width="19"
-                height="19"
-                viewBox="0 0 256 256"
-                fill="none"
-                aria-hidden="true"
-              >
-                <rect
-                  x="32"
-                  y="72"
-                  width="192"
-                  height="144"
-                  rx="16"
-                  stroke="currentColor"
-                  strokeWidth="18"
-                />
-                <path
-                  d="M88 72V64a40 40 0 0 1 80 0v8"
-                  stroke="currentColor"
-                  strokeWidth="18"
-                  strokeLinecap="round"
-                />
-              </svg>
-              <span className="bag-count" id="bag-count">
-                {totalQty}
-              </span>
-            </button>
-          </nav>
+    <div className="studio-app">
+      <header className="studio-header">
+        <a className="studio-brand" href="#top" aria-label="eShop Theme Studio">
+          <span className="brand-mark">e</span>
+          <span className="brand-name">eShop</span>
+          <span className="brand-divider" />
+          <span className="brand-product">THEME STUDIO</span>
+        </a>
+        <div className="header-right">
+          <span className="save-status"><i className={saveState} />{saveState === 'saved' ? text.saved : text.saving}</span>
+          <div className="locale-control" aria-label="Language">
+            <button type="button" className={locale === 'cs' ? 'is-active' : ''} onClick={() => setLocale('cs')}>CZ</button>
+            <button type="button" className={locale === 'en' ? 'is-active' : ''} onClick={() => setLocale('en')}>EN</button>
+          </div>
         </div>
       </header>
 
-      <main>
-        {/* SECTION 1: Asymmetric Split Hero */}
-        <section id="hero" className="hero">
-          <canvas
-            ref={heroCanvasRef}
-            id="hero-gl-canvas"
-            className="hero-canvas"
-            aria-hidden="true"
-          />
-
-          <div className="container hero-grid">
-            <div className="hero-copy" data-reveal>
-              <h1 className="hero-title">Built for altitude.</h1>
-              <p className="hero-sub">
-                A sturdy stainless steel bottle made for long trail days and
-                everyday commutes, keeping drinks cold or steaming without ever
-                sweating in your bag.
-              </p>
-
-              <div className="hero-actions">
-                <a href="#order" className="btn btn-primary magnetic-btn">
-                  Shop Flask
-                </a>
-                <a href="#showcase" className="btn btn-ghost">
-                  Explore
-                  <svg
-                    width="17"
-                    height="17"
-                    viewBox="0 0 256 256"
-                    fill="none"
-                    aria-hidden="true"
-                  >
-                    <line
-                      x1="64"
-                      y1="64"
-                      x2="192"
-                      y2="192"
-                      stroke="currentColor"
-                      strokeWidth="20"
-                      strokeLinecap="round"
-                    />
-                    <polyline
-                      points="88 192 192 192 192 88"
-                      stroke="currentColor"
-                      strokeWidth="20"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                  </svg>
-                </a>
-              </div>
-            </div>
-
-            <div className="hero-stage" data-reveal ref={heroStageRef} id="hero-stage">
-              <div
-                className="flask-tilt-wrap"
-                ref={tiltWrapRef}
-                id="flask-tilt-wrap"
-              >
-                <img
-                  src="https://www.gstatic.com/aistudio/starter-apps/flask-applet/flask-cutout.webp"
-                  alt="Material Flask 950 ml in matte olive-sage green powder coat with black chug lid"
-                  className="flask-hero-img"
-                  id="hero-flask-img"
-                  data-finish={finish}
-                  width={519}
-                  height={940}
-                />
-              </div>
-              <div className="flask-shadow" ref={shadowRef} aria-hidden="true" />
-
-              <div
-                className="hero-swatches"
-                role="radiogroup"
-                aria-label="Select flask finish"
-              >
-                {(Object.keys(FINISH_META) as FinishId[]).map((key) => {
-                  const meta = FINISH_META[key];
-                  const isActive = finish === key;
-                  return (
-                    <button
-                      key={key}
-                      type="button"
-                      role="radio"
-                      className={`swatch-btn${isActive ? ' is-active' : ''}`}
-                      data-finish={key}
-                      aria-checked={isActive}
-                      aria-label={`${meta.name} finish`}
-                      onClick={() => selectFinish(key)}
-                    >
-                      <span
-                        className="swatch-dot"
-                        style={{ background: meta.dot }}
-                      />
-                      <span className="swatch-label">{meta.name}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+      <div className="studio-layout" id="top">
+        <aside className="editor-sidebar">
+          <div className="sidebar-heading">
+            <span className="section-index">01 / SETUP</span>
+            <h1>{text.title}</h1>
           </div>
-        </section>
 
-        {/* SECTION 2: Pinned 4-Angle Environmental Showcase */}
-        <section id="showcase" ref={showcaseRef} className="showcase-pin">
-          <div className="showcase-viewport" id="showcase-viewport">
-            <div className="showcase-frames" id="showcase-frames">
-              {SHOWCASE_STAGES.map((stage, i) => (
-                <figure
-                  key={stage.src}
-                  ref={(el: HTMLElement | null) => {
-                    frameRefs.current[i] = el;
-                  }}
-                  className={`showcase-frame${i === 0 ? ' is-active' : ''}`}
-                  data-index={i}
+          <section className="editor-section">
+            <div className="section-label"><span>01</span>{text.target}</div>
+            <div className="target-list">
+              {BROWSER_TARGETS.map((browser) => (
+                <button
+                  key={browser.id}
+                  type="button"
+                  className={`target-option ${target === browser.id ? 'is-active' : ''}`}
+                  onClick={() => setTarget(browser.id)}
+                  aria-pressed={target === browser.id}
                 >
-                  <img
-                    src={stage.src}
-                    alt={stage.alt}
-                    className="showcase-img"
-                  />
-                </figure>
+                  <span className={`target-symbol ${browser.id}`}>{browser.id === 'chrome' ? 'C' : browser.id === 'firefox' ? 'F' : 'G'}</span>
+                  <span className="target-copy"><strong>{browser.label}</strong><small>{browser.detail}</small></span>
+                  <span className="target-check">{target === browser.id ? '✓' : ''}</span>
+                </button>
               ))}
             </div>
+            {target === 'opera-gx' && <p className="compatibility-note">{text.operaNotice}</p>}
+          </section>
 
-            <div className="showcase-hud">
-              <div
-                className={`showcase-caption${captionBlur ? ' is-blurring' : ''}`}
-                id="showcase-caption"
-              >
-                <h2 className="caption-title" id="caption-title">
-                  {SHOWCASE_STAGES[activeStage].title}
-                </h2>
-                <p className="caption-sub" id="caption-sub">
-                  {SHOWCASE_STAGES[activeStage].sub}
-                </p>
-              </div>
+          <section className="editor-section">
+            <div className="section-label"><span>02</span>{text.theme}</div>
+            <div className="form-stack">
+              <label className="text-field">
+                <span>{text.themeName}</span>
+                <input value={config.name} maxLength={45} onChange={(event) => updateConfig('name', event.currentTarget.value)} />
+              </label>
+              <label className="text-field">
+                <span>{text.description}</span>
+                <input value={config.description} maxLength={132} onChange={(event) => updateConfig('description', event.currentTarget.value)} />
+              </label>
+              <label className="text-field">
+                <span>{text.author}</span>
+                <input value={config.author} maxLength={48} onChange={(event) => updateConfig('author', event.currentTarget.value)} />
+              </label>
+            </div>
+          </section>
 
-              <div
-                className="showcase-dots"
-                role="tablist"
-                aria-label="Showcase angles"
-              >
-                {SHOWCASE_STAGES.map((stage, i) => (
-                  <button
-                    key={stage.title}
-                    type="button"
-                    role="tab"
-                    aria-selected={activeStage === i}
-                    className={`stage-dot${activeStage === i ? ' is-active' : ''}`}
-                    aria-label={`Angle ${i + 1}`}
-                    onClick={() => selectStage(i)}
-                  />
-                ))}
+          <section className="editor-section">
+            <div className="section-label"><span>03</span>{text.appearance}</div>
+            <div className="mode-row">
+              <span className="mode-label">{text.colorMode}</span>
+              <div className="mode-switch">
+                <button type="button" className={config.activeMode === 'light' ? 'is-active' : ''} onClick={() => updateConfig('activeMode', 'light')}>{text.light}</button>
+                <button type="button" className={config.activeMode === 'dark' ? 'is-active' : ''} onClick={() => updateConfig('activeMode', 'dark')}>{text.dark}</button>
               </div>
             </div>
-          </div>
-        </section>
+          </section>
 
-        {/* SECTION 3: Interactive Thermal Comparison Slider */}
-        <section id="thermal" className="thermal-section">
-          <div className="container thermal-grid">
-            <div
-              className="comparison-wrap" data-reveal
-              ref={compWrapRef}
-              id="comparison-wrap"
-              onPointerDown={handleCompPointerDown}
-              onPointerMove={handleCompPointerMove}
-              onPointerUp={handleCompPointerUp}
-              onPointerCancel={handleCompPointerUp}
-            >
-              <div className="comparison-layer comparison-hot">
-                <img
-                  src="https://www.gstatic.com/aistudio/starter-apps/flask-applet/flask-thermal-hot.webp"
-                  alt="Material Flask in warm alpine sunrise light"
-                  className="comparison-img"
-                />
-              </div>
-
-              <div
-                className="comparison-layer comparison-cold"
-                id="comparison-cold"
-                style={{
-                  clipPath: `inset(0 ${100 - splitPct}% 0 0)`,
-                  transition: splitAnimate
-                    ? 'clip-path 380ms var(--ease-out)'
-                    : 'none',
-                }}
-              >
-                <img
-                  src="https://www.gstatic.com/aistudio/starter-apps/flask-applet/flask-thermal-cold.webp"
-                  alt="Material Flask dry on frost-covered alpine ledge in sub-zero air"
-                  className="comparison-img"
-                />
-              </div>
-
-              <div
-                className={`comparison-handle${
-                  splitPct <= 2 || splitPct >= 98 ? ' is-edge' : ''
-                }`}
-                id="comparison-handle"
-                role="slider"
-                tabIndex={0}
-                aria-label="Compare cold and hot insulation"
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={Math.round(splitPct)}
-                style={{
-                  left: `clamp(22px, ${splitPct}%, calc(100% - 22px))`,
-                  transition: splitAnimate
-                    ? 'left 380ms var(--ease-out)'
-                    : 'none',
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === 'ArrowLeft') updateSplit(splitPct - 8, true);
-                  if (e.key === 'ArrowRight') updateSplit(splitPct + 8, true);
-                }}
-              >
-                <div className="handle-line" />
-                <div className="handle-knob">
-                  <svg
-                    width="19"
-                    height="19"
-                    viewBox="0 0 256 256"
-                    fill="none"
-                    aria-hidden="true"
-                  >
-                    <polyline
-                      points="176 144 208 176 176 208"
-                      stroke="currentColor"
-                      strokeWidth="20"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                    <line
-                      x1="48"
-                      y1="176"
-                      x2="208"
-                      y2="176"
-                      stroke="currentColor"
-                      strokeWidth="20"
-                      strokeLinecap="round"
-                    />
-                    <polyline
-                      points="80 112 48 80 80 48"
-                      stroke="currentColor"
-                      strokeWidth="20"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                    <line
-                      x1="208"
-                      y1="80"
-                      x2="48"
-                      y2="80"
-                      stroke="currentColor"
-                      strokeWidth="20"
-                      strokeLinecap="round"
-                    />
-                  </svg>
-                </div>
-              </div>
-            </div>
-
-            <div className="thermal-copy" data-reveal>
-              <h2 className="section-title">Icy cold or piping hot.</h2>
-              <p className="section-sub">
-                Thick double-wall steel keeps water icy for 24 hours and morning
-                coffee steaming for 12, while the outside stays completely dry.
-              </p>
-
-              <div
-                className="segmented-control"
-                role="tablist"
-                aria-label="Thermal performance"
-              >
-                <button
-                  type="button"
-                  role="tab"
-                  className={`seg-btn${splitPct >= 98 ? ' is-active' : ''}`}
-                  aria-selected={splitPct >= 98}
-                  onClick={() => updateSplit(100, true)}
-                >
-                  24h Cold
+          <section className="editor-section">
+            <div className="section-label"><span>04</span>{text.presets}</div>
+            <div className="preset-list">
+              {PRESETS.map((preset) => (
+                <button key={preset.id} type="button" className="preset-option" onClick={() => applyPreset(preset.id)}>
+                  <span className="preset-colors">
+                    <i style={{ background: preset[config.activeMode].frame }} />
+                    <i style={{ background: preset[config.activeMode].toolbar }} />
+                    <i style={{ background: preset[config.activeMode].accent }} />
+                  </span>
+                  <span>{preset.name}</span>
                 </button>
-                <button
-                  type="button"
-                  role="tab"
-                  className={`seg-btn${splitPct <= 2 ? ' is-active' : ''}`}
-                  aria-selected={splitPct <= 2}
-                  onClick={() => updateSplit(0, true)}
-                >
-                  12h Hot
-                </button>
-              </div>
-
-              <div className="thermal-metrics">
-                <div className="metric-item">
-                  <span className="metric-value">4°C</span>
-                  <span className="metric-label">Cold retention</span>
-                </div>
-                <div className="metric-item">
-                  <span className="metric-value">85°C</span>
-                  <span className="metric-label">Heat retention</span>
-                </div>
-              </div>
+              ))}
             </div>
+          </section>
+
+          <section className="editor-section palette-section">
+            <div className="section-label"><span>05</span>{text.colors}<span className="section-mode">{previewModeName}</span></div>
+            <div className="color-grid">
+              {COLOR_FIELDS.map((field) => (
+                <ColorField
+                  key={field.key}
+                  label={locale === 'cs' ? field.cs : field.en}
+                  value={palette[field.key]}
+                  onChange={(value) => updateColor(field.key, value)}
+                />
+              ))}
+            </div>
+          </section>
+
+          <section className="editor-section last-section">
+            <div className="section-label"><span>06</span>{text.typography}</div>
+            <label className="text-field">
+              <span>{text.font}</span>
+              <select value={config.fontFamily} onChange={(event) => updateConfig('fontFamily', event.currentTarget.value as ThemeConfig['fontFamily'])}>
+                <option value="system">{text.system}</option>
+                <option value="arial">Arial</option>
+                <option value="segoe">Segoe UI</option>
+              </select>
+            </label>
+          </section>
+
+          <div className="sidebar-bottom">
+            <span>eShop · 1.0</span>
+            <span>LOCAL FIRST</span>
           </div>
-        </section>
+        </aside>
 
-        {/* SECTION 4: Asymmetric 3-Tile Editorial Bento */}
-        <section id="craft" className="bento-section">
-          <div className="container">
-            <div className="section-header-stack" data-reveal>
-              <h2 className="section-title">Engineered to endure.</h2>
+        <main className="workspace">
+          <div className="workspace-heading">
+            <div>
+              <span className="section-index">PREVIEW / 01</span>
+              <h2>{text.preview}</h2>
+              <p>{text.previewNote}</p>
             </div>
-
-            <div className="bento-grid" ref={bentoGridRef}>
-              <article className="bento-tile bento-tall reveal-tile" data-reveal>
-                <img
-                  src="https://www.gstatic.com/aistudio/starter-apps/flask-applet/flask-bento-lid.webp"
-                  alt="Close-up of threaded black chug cap and brushed steel neck"
-                  className="bento-img"
-                />
-                <div className="bento-footer">
-                  <h3 className="bento-title">Leakproof Chug Lid</h3>
-                  <p className="bento-sub">
-                    Dual-threaded seal with integrated carry loop
-                  </p>
-                </div>
-              </article>
-
-              <article className="bento-tile bento-top reveal-tile" data-reveal>
-                <img
-                  src="https://www.gstatic.com/aistudio/starter-apps/flask-applet/flask-bento-sunny.webp"
-                  alt="Matte olive-sage green powder coat resting on sunlit trail timber"
-                  className="bento-img"
-                />
-                <div className="bento-footer">
-                  <h3 className="bento-title">Powder Coat</h3>
-                  <p className="bento-sub">
-                    Tactile matte grip that never slips wet
-                  </p>
-                </div>
-              </article>
-
-              <article className="bento-tile bento-bottom reveal-tile" data-reveal>
-                <canvas
-                  ref={specsCanvasRef}
-                  id="specs-gl-canvas"
-                  className="specs-canvas"
-                  aria-hidden="true"
-                />
-                <div className="bento-footer bento-footer-specs">
-                  <div>
-                    <h3 className="bento-title">950 ml</h3>
-                    <p className="bento-sub">520 g empty weight</p>
-                  </div>
-                  <span className="spec-badge">18/8 Steel</span>
-                </div>
-              </article>
-            </div>
-          </div>
-        </section>
-
-        {/* SECTION 5: Interactive Finish & Size Configurator + Order */}
-        <section id="order" className="order-section">
-          <div className="container order-grid">
-            <div className="order-preview" data-reveal id="order-preview">
-              <div className="order-plinth" aria-hidden="true" />
-              <img
-                src="https://www.gstatic.com/aistudio/starter-apps/flask-applet/flask-order-cutout.webp"
-                alt="Configured Material Flask three-quarter preview"
-                className="order-flask-img"
-                id="order-flask-img"
-                data-finish={finish}
-                width={519}
-                height={940}
-                style={{ transform: `scale(${activeScale})` }}
-              />
-            </div>
-
-            <div className="order-panel" data-reveal>
-              <h2 className="section-title">Material Flask</h2>
-              <p className="order-price" id="order-price">
-                ${price}
-              </p>
-
-              <div className="config-group">
-                <span className="config-label">Finish</span>
-                <div className="option-row" id="order-finish-row">
-                  {(Object.keys(FINISH_META) as FinishId[]).map((key) => {
-                    const meta = FINISH_META[key];
-                    return (
-                      <button
-                        key={key}
-                        type="button"
-                        className={`pill-option${
-                          finish === key ? ' is-active' : ''
-                        }`}
-                        onClick={() => selectFinish(key)}
-                      >
-                        <span
-                          className="dot"
-                          style={{ background: meta.dot }}
-                        />
-                        {meta.name}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div className="config-group">
-                <span className="config-label">Capacity</span>
-                <div className="option-row" id="order-size-row">
-                  {SIZE_OPTIONS.map((opt) => (
-                    <button
-                      key={opt.size}
-                      type="button"
-                      className={`pill-option${
-                        size === opt.size ? ' is-active' : ''
-                      }`}
-                      onClick={() => {
-                        selectSize(opt.size, opt.price);
-                      }}
-                    >
-                      {opt.size}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="spec-list">
-                <div className="spec-row">
-                  <span className="spec-key">Insulation</span>
-                  <span className="spec-val">24h cold, 12h hot</span>
-                </div>
-                <div className="spec-row">
-                  <span className="spec-key">Steel</span>
-                  <span className="spec-val">18/8 pro-grade double wall</span>
-                </div>
-                <div className="spec-row">
-                  <span className="spec-key">Warranty</span>
-                  <span className="spec-val">Lifetime replacement</span>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                className="btn btn-primary btn-full magnetic-btn"
-                id="add-to-bag-btn"
-                onClick={addToBag}
-              >
-                <span className="btn-label" id="add-to-bag-label">
-                  Add to Bag - ${price}
-                </span>
+            <div className="workspace-actions">
+              <button type="button" className="button button-quiet" onClick={resetTheme}>{text.reset}</button>
+              <button type="button" className="button button-primary" onClick={exportPackage}>
+                <span className="download-icon">↓</span>{text.export}
               </button>
             </div>
           </div>
-        </section>
-      </main>
 
-      <footer className="site-footer">
-        <div className="container footer-inner" data-reveal>
-          <span className="footer-brand">Material</span>
-          <span className="footer-tag">Built for altitude.</span>
-          <span className="footer-copy">© 2026 Material</span>
-        </div>
-      </footer>
-
-      {/* Slide-Over Order Bag Drawer */}
-      <div
-        className="drawer-backdrop"
-        id="drawer-backdrop"
-        hidden={!drawerOpen}
-        onClick={() => setDrawerOpen(false)}
-      />
-      <aside
-        className="bag-drawer"
-        id="bag-drawer"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="drawer-title"
-        hidden={!drawerOpen}
-      >
-        <div className="drawer-header">
-          <h2 id="drawer-title" className="drawer-title">
-            Bag
-          </h2>
-          <button
-            type="button"
-            className="icon-btn"
-            id="drawer-close"
-            aria-label="Close bag"
-            onClick={() => setDrawerOpen(false)}
-          >
-            <svg
-              width="19"
-              height="19"
-              viewBox="0 0 256 256"
-              fill="none"
-              aria-hidden="true"
-            >
-              <line
-                x1="200"
-                y1="56"
-                x2="56"
-                y2="200"
-                stroke="currentColor"
-                strokeWidth="20"
-                strokeLinecap="round"
-              />
-              <line
-                x1="200"
-                y1="200"
-                x2="56"
-                y2="56"
-                stroke="currentColor"
-                strokeWidth="20"
-                strokeLinecap="round"
-              />
-            </svg>
-          </button>
-        </div>
-
-        <div className="drawer-body" id="drawer-body">
-          <div className="drawer-empty" id="drawer-empty" hidden={bag.length > 0}>
-            <p>Your bag is empty.</p>
-            <a
-              href="#order"
-              className="btn btn-primary btn-sm"
-              id="drawer-empty-cta"
-              onClick={() => setDrawerOpen(false)}
-            >
-              Select Flask
-            </a>
+          <div className="preview-meta">
+            <div className="preview-meta-left">
+              <span className="meta-dot" />
+              <strong>{activeBrowser.label}</strong>
+              <span>{activeBrowser.detail}</span>
+            </div>
+            <span className="preview-mode">{previewModeName.toUpperCase()} MODE</span>
           </div>
 
-          <div className="drawer-items" id="drawer-items" hidden={bag.length === 0}>
-            {bag.map((item, idx) => (
-              <div key={`${item.finish}-${item.size}`} className="bag-item">
-                <img
-                  src="https://www.gstatic.com/aistudio/starter-apps/flask-applet/flask-order-cutout.webp"
-                  alt="Material Flask"
-                  className="bag-item-thumb"
-                  data-finish={item.finish}
-                />
-                <div className="bag-item-info">
-                  <div className="bag-item-name">Material Flask</div>
-                  <div className="bag-item-meta">
-                    {FINISH_META[item.finish].name} - {item.size} (${item.price})
-                  </div>
-                  <div className="bag-qty-row">
-                    <button
-                      type="button"
-                      className="qty-btn"
-                      aria-label="Decrease quantity"
-                      onClick={() => updateBagQty(idx, -1)}
-                    >
-                      -
-                    </button>
-                    <span className="bag-qty">{item.qty}</span>
-                    <button
-                      type="button"
-                      className="qty-btn"
-                      aria-label="Increase quantity"
-                      onClick={() => updateBagQty(idx, 1)}
-                    >
-                      +
-                    </button>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
+          <BrowserPreview target={target} palette={palette} fontFamily={config.fontFamily} copy={text} />
 
-        <div className="drawer-footer" id="drawer-footer" hidden={bag.length === 0}>
-          <div className="drawer-total-row">
-            <span>Total</span>
-            <span className="drawer-total" id="drawer-total">
-              ${totalPrice}
-            </span>
+          <div className="workspace-foot">
+            <div className="foot-note"><span className="foot-check">✓</span>{text.exportHint}</div>
+            <div className="foot-credit">{fontName} <span>·</span> {config.name || 'Untitled theme'}</div>
           </div>
-          <button
-            type="button"
-            className="btn btn-primary btn-full"
-            id="checkout-btn"
-            disabled={checkedOut}
-            onClick={handleCheckout}
-          >
-            {checkedOut ? 'Order Confirmed' : 'Checkout'}
-          </button>
-        </div>
-      </aside>
-    </>
+        </main>
+      </div>
+
+      {toast && <div className="toast-message" role="status">{toast}</div>}
+    </div>
   );
 }
