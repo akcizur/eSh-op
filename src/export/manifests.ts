@@ -210,8 +210,12 @@ export async function buildThemeFiles(config: ThemeConfig, target: BrowserTarget
     ].join('\n');
   } else if (target === 'firefox') {
     if (includePattern) {
-      const image = await renderPattern(pattern, config.light);
-      if (image) files.push({ path: 'images/theme_frame.png', content: image });
+      const [lightImage, darkImage] = await Promise.all([
+        renderPattern(pattern, config.light),
+        renderPattern(pattern, config.dark),
+      ]);
+      if (lightImage) files.push({ path: 'images/theme_frame_light.png', content: lightImage });
+      if (darkImage) files.push({ path: 'images/theme_frame_dark.png', content: darkImage });
     }
     manifest = {
       manifest_version: 2,
@@ -222,10 +226,13 @@ export async function buildThemeFiles(config: ThemeConfig, target: BrowserTarget
         gecko: { id: `${slug(config.name)}@eshop-theme.local` },
       },
       theme: {
-        ...(includePattern ? { images: { theme_frame: 'images/theme_frame.png' } } : {}),
+        ...(includePattern ? { images: { theme_frame: 'images/theme_frame_light.png' } } : {}),
         colors: firefoxColors(config.light),
       },
-      dark_theme: { colors: firefoxColors(config.dark) },
+      dark_theme: {
+        ...(includePattern ? { images: { theme_frame: 'images/theme_frame_dark.png' } } : {}),
+        colors: firefoxColors(config.dark),
+      },
     };
     instructions = [
       'Firefox static theme package',
