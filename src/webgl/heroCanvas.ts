@@ -124,14 +124,30 @@ export function initHeroCanvas(canvas: HTMLCanvasElement | null): () => void {
   let targetY = 0.48;
   let rafId = 0;
 
+  // Use the CSS box as the source of truth. The backing buffer must never
+  // determine its own CSS size, or DPR scaling can create a feedback loop.
+  const MAX_EDGE = 4096;
+  const MAX_PIXELS = 6_000_000;
   const resize = () => {
-    if (!canvas) return;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const w = Math.floor(canvas.clientWidth * dpr);
-    const h = Math.floor(canvas.clientHeight * dpr);
-    if (canvas.width !== w || canvas.height !== h) {
-      canvas.width = w;
-      canvas.height = h;
+    const rect = canvas.getBoundingClientRect();
+    const cssWidth = rect.width;
+    const cssHeight = rect.height;
+    if (!cssWidth || !cssHeight) return;
+
+    const deviceRatio = Math.min(window.devicePixelRatio || 1, 1.5);
+    const pixelRatio = Math.min(
+      deviceRatio,
+      MAX_EDGE / cssWidth,
+      MAX_EDGE / cssHeight,
+      Math.sqrt(MAX_PIXELS / (cssWidth * cssHeight))
+    );
+    const width = Math.max(1, Math.floor(cssWidth * pixelRatio));
+    const height = Math.max(1, Math.floor(cssHeight * pixelRatio));
+
+    if (canvas.width !== width || canvas.height !== height) {
+      canvas.width = width;
+      canvas.height = height;
+      gl.viewport(0, 0, width, height);
     }
   };
 
@@ -144,13 +160,14 @@ export function initHeroCanvas(canvas: HTMLCanvasElement | null): () => void {
 
   window.addEventListener('pointermove', onPointerMove, { passive: true });
   window.addEventListener('resize', resize, { passive: true });
+  const resizeObserver = new ResizeObserver(resize);
+  resizeObserver.observe(canvas);
   resize();
 
   const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const start = performance.now();
 
   const render = (now: number) => {
-    resize();
     mouseX += (targetX - mouseX) * 0.08;
     mouseY += (targetY - mouseY) * 0.08;
 
@@ -158,7 +175,10 @@ export function initHeroCanvas(canvas: HTMLCanvasElement | null): () => void {
       document.documentElement.getAttribute('data-theme') !== 'light' ? 1.0 : 0.0;
     const t = prefersReduced ? 0.0 : (now - start) * 0.001;
 
-    gl.viewport(0, 0, canvas.width, canvas.height);
+    if (!canvas.width || !canvas.height) {
+      if (!prefersReduced) rafId = requestAnimationFrame(render);
+      return;
+    }
     gl.useProgram(prog);
     gl.enableVertexAttribArray(aPos);
     gl.bindBuffer(gl.ARRAY_BUFFER, buf);
@@ -182,5 +202,10 @@ export function initHeroCanvas(canvas: HTMLCanvasElement | null): () => void {
     cancelAnimationFrame(rafId);
     window.removeEventListener('pointermove', onPointerMove);
     window.removeEventListener('resize', resize);
+    resizeObserver.disconnect();
+    if (buf) gl.deleteBuffer(buf);
+    gl.deleteProgram(prog);
+    gl.deleteShader(vs);
+    gl.deleteShader(fs);
   };
 }
