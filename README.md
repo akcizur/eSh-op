@@ -1,27 +1,34 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://ai.google.dev/static/site-assets/images/share-ais-513315318.png" />
-</div>
+# eShop
 
-# Material Flask
+A lightweight, interactive storefront and product-page theme prototype. Built with React, TypeScript and Vite, with a responsive layout, product configuration, comparison slider and local shopping-bag interaction.
 
-This contains everything you need to run your app locally.
+## Requirements
 
-View your app in AI Studio: https://ai.studio/apps/bundled/material-flask-website
+- Node.js 22 or newer
+- npm
 
-## Run Locally
+## Run locally
 
-**Prerequisites:**  Node.js
+```bash
+npm install
+npm run dev
+```
 
+Open the local URL printed by Vite (default port: 3000).
 
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+## Build
 
-## Deploy to GitHub Pages
+```bash
+npm run build
+npm run lint
+```
 
-Every push to `main` automatically installs dependencies, builds the site, and deploys it to
-https://akcizur.github.io/eSh-op/. The workflow can also be started manually from the Actions tab.
+The production build is generated in `dist/`.
 
-In the repository settings, enable GitHub Pages with **GitHub Actions** as the build and deployment source.
+## Deployment
+
+The `main` branch is built and deployed automatically to GitHub Pages:
+
+https://akcizur.github.io/eSh-op/
+
+No API key, external AI service, account, or backend is required. Product selection and bag interactions run locally in the browser.
