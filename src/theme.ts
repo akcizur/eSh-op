@@ -6,6 +6,7 @@ export const DEFAULT_THEME: ThemeConfig = {
   author: 'eShop',
   activeMode: 'dark',
   fontFamily: 'system',
+  backgroundPattern: 'grid',
   light: {
     frame: '#d9dedb',
     toolbar: '#f4f6f4',
@@ -65,4 +66,30 @@ export function updatePalette(
   value: string
 ): ThemePalette {
   return { ...palette, [key]: value };
+}
+
+
+export const DEFAULT_EDITOR_PREFERENCES = {
+  target: 'chrome' as const,
+  locale: 'cs' as const,
+  mode: 'dark' as const,
+  accent: '#b7c8bb',
+};
+
+export function readSavedPreferences() {
+  try {
+    const raw = localStorage.getItem('eshop.preferences.v1');
+    if (!raw) return DEFAULT_EDITOR_PREFERENCES;
+    const value = JSON.parse(raw) as Partial<typeof DEFAULT_EDITOR_PREFERENCES>;
+    return {
+      target: value.target === 'firefox' || value.target === 'opera-gx' ? value.target : 'chrome',
+      locale: value.locale === 'en' ? 'en' : 'cs',
+      mode: value.mode === 'light' ? 'light' : 'dark',
+      accent: typeof value.accent === 'string' && /^#[0-9a-f]{6}$/i.test(value.accent)
+        ? value.accent
+        : DEFAULT_EDITOR_PREFERENCES.accent,
+    };
+  } catch {
+    return DEFAULT_EDITOR_PREFERENCES;
+  }
 }
