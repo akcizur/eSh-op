@@ -105,9 +105,13 @@ export default function App() {
     let lenisTicker: ((time: number) => void) | null = null;
     if (!prefersReduced) {
       lenis = new Lenis({
-        duration: 1.05,
-        easing: (t: number) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
+        // Lower lerp creates a longer, more natural inertial tail after each wheel input.
+        lerp: 0.085,
         smoothWheel: true,
+        wheelMultiplier: 0.9,
+        touchMultiplier: 1.05,
+        anchors: true,
+        autoRaf: false,
       });
       lenis.on('scroll', ScrollTrigger.update);
       lenisTicker = (time: number) => {
@@ -210,22 +214,33 @@ export default function App() {
         tl.set({}, {}, 3.5);
       }
 
-      if (bentoGridRef.current) {
-        gsap.from('.reveal-tile', {
-          y: 28,
-          scale: 0.96,
-          opacity: 0,
-          duration: 0.65,
-          stagger: 0.08,
-          ease: 'power3.out',
-          clearProps: 'transform,opacity',
-          scrollTrigger: {
-            trigger: bentoGridRef.current,
-            start: 'top 82%',
-            once: true,
-          },
-        });
-      }
+      const revealTargets = gsap.utils.toArray<HTMLElement>('[data-reveal]');
+      revealTargets.forEach((element) => {
+        const tileIndex = element.closest('.bento-grid')
+          ? Array.from(element.parentElement?.children ?? []).indexOf(element)
+          : 0;
+
+        gsap.fromTo(
+          element,
+          { autoAlpha: 0, y: 26 },
+          {
+            autoAlpha: 1,
+            y: 0,
+            duration: 0.72,
+            delay: tileIndex * 0.075,
+            ease: 'power3.out',
+            overwrite: 'auto',
+            scrollTrigger: {
+              trigger: element,
+              start: 'top 88%',
+              end: 'bottom 14%',
+              // Play on entry, reverse on exit, and repeat in both directions.
+              toggleActions: 'play reverse play reverse',
+              invalidateOnRefresh: true,
+            },
+          }
+        );
+      });
     });
 
     return () => {
@@ -509,7 +524,7 @@ export default function App() {
           />
 
           <div className="container hero-grid">
-            <div className="hero-copy">
+            <div className="hero-copy" data-reveal>
               <h1 className="hero-title">Built for altitude.</h1>
               <p className="hero-sub">
                 A sturdy stainless steel bottle made for long trail days and
@@ -551,7 +566,7 @@ export default function App() {
               </div>
             </div>
 
-            <div className="hero-stage" ref={heroStageRef} id="hero-stage">
+            <div className="hero-stage" data-reveal ref={heroStageRef} id="hero-stage">
               <div
                 className="flask-tilt-wrap"
                 ref={tiltWrapRef}
@@ -661,7 +676,7 @@ export default function App() {
         <section id="thermal" className="thermal-section">
           <div className="container thermal-grid">
             <div
-              className="comparison-wrap"
+              className="comparison-wrap" data-reveal
               ref={compWrapRef}
               id="comparison-wrap"
               onPointerDown={handleCompPointerDown}
@@ -762,7 +777,7 @@ export default function App() {
               </div>
             </div>
 
-            <div className="thermal-copy">
+            <div className="thermal-copy" data-reveal>
               <h2 className="section-title">Icy cold or piping hot.</h2>
               <p className="section-sub">
                 Thick double-wall steel keeps water icy for 24 hours and morning
@@ -811,12 +826,12 @@ export default function App() {
         {/* SECTION 4: Asymmetric 3-Tile Editorial Bento */}
         <section id="craft" className="bento-section">
           <div className="container">
-            <div className="section-header-stack">
+            <div className="section-header-stack" data-reveal>
               <h2 className="section-title">Engineered to endure.</h2>
             </div>
 
             <div className="bento-grid" ref={bentoGridRef}>
-              <article className="bento-tile bento-tall reveal-tile">
+              <article className="bento-tile bento-tall reveal-tile" data-reveal>
                 <img
                   src="https://www.gstatic.com/aistudio/starter-apps/flask-applet/flask-bento-lid.webp"
                   alt="Close-up of threaded black chug cap and brushed steel neck"
@@ -830,7 +845,7 @@ export default function App() {
                 </div>
               </article>
 
-              <article className="bento-tile bento-top reveal-tile">
+              <article className="bento-tile bento-top reveal-tile" data-reveal>
                 <img
                   src="https://www.gstatic.com/aistudio/starter-apps/flask-applet/flask-bento-sunny.webp"
                   alt="Matte olive-sage green powder coat resting on sunlit trail timber"
@@ -844,7 +859,7 @@ export default function App() {
                 </div>
               </article>
 
-              <article className="bento-tile bento-bottom reveal-tile">
+              <article className="bento-tile bento-bottom reveal-tile" data-reveal>
                 <canvas
                   ref={specsCanvasRef}
                   id="specs-gl-canvas"
@@ -866,7 +881,7 @@ export default function App() {
         {/* SECTION 5: Interactive Finish & Size Configurator + Order */}
         <section id="order" className="order-section">
           <div className="container order-grid">
-            <div className="order-preview" id="order-preview">
+            <div className="order-preview" data-reveal id="order-preview">
               <div className="order-plinth" aria-hidden="true" />
               <img
                 src="https://www.gstatic.com/aistudio/starter-apps/flask-applet/flask-order-cutout.webp"
@@ -880,7 +895,7 @@ export default function App() {
               />
             </div>
 
-            <div className="order-panel">
+            <div className="order-panel" data-reveal>
               <h2 className="section-title">Material Flask</h2>
               <p className="order-price" id="order-price">
                 ${price}
@@ -962,7 +977,7 @@ export default function App() {
       </main>
 
       <footer className="site-footer">
-        <div className="container footer-inner">
+        <div className="container footer-inner" data-reveal>
           <span className="footer-brand">Material</span>
           <span className="footer-tag">Built for altitude.</span>
           <span className="footer-copy">© 2026 Material</span>
