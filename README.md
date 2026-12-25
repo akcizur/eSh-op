@@ -5,9 +5,9 @@ A local-first browser theme editor with a live browser preview and ZIP export ta
 ## Features
 
 - Live browser chrome preview with editable colors and light/dark palettes.
-- Theme presets, metadata and preview typography controls.
-- Local persistence using `localStorage`.
-- Client-side ZIP export with browser-specific manifests.
+- Graphite, Paper and Mono presets, theme metadata, typography and background patterns (grid, dots, diagonal).
+- Local persistence for theme settings, selected browser, language and editor appearance using `localStorage`.
+- Client-side ZIP export with browser-specific manifests and optional generated PNG assets.
 - No account, API key, backend or external font service required.
 
 ## Export targets
