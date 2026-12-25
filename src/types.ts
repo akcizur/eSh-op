@@ -1,6 +1,7 @@
 export type BrowserTarget = 'chrome' | 'firefox' | 'opera-gx';
 export type ColorMode = 'light' | 'dark';
 export type Locale = 'cs' | 'en';
+export type BackgroundPattern = 'none' | 'grid' | 'dots' | 'diagonal';
 
 export interface ThemePalette {
   frame: string;
@@ -23,6 +24,7 @@ export interface ThemeConfig {
   author: string;
   activeMode: ColorMode;
   fontFamily: 'system' | 'arial' | 'segoe';
+  backgroundPattern: BackgroundPattern;
   light: ThemePalette;
   dark: ThemePalette;
 }
@@ -32,4 +34,12 @@ export interface ThemePreset {
   name: string;
   light: ThemePalette;
   dark: ThemePalette;
+}
+
+
+export interface EditorPreferences {
+  target: BrowserTarget;
+  locale: Locale;
+  mode: ColorMode;
+  accent: string;
 }
