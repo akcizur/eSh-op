@@ -1,11 +1,13 @@
 {
-  "name": "eShop",
-  "description": "A lightweight responsive storefront prototype with product configuration and interactive shopping bag.",
+  "name": "eShop Theme Studio",
+  "description": "A local-first browser theme editor with live preview and browser-specific ZIP export.",
   "requestFramePermissions": [],
   "majorCapabilities": [
-    "Responsive storefront UI",
-    "Product finish and size configuration",
-    "Interactive product comparison",
-    "Local shopping bag"
+    "Chrome Manifest V3 theme export",
+    "Firefox static theme export",
+    "Opera GX Mod export",
+    "Live browser preview",
+    "Light and dark color palettes",
+    "Local theme persistence"
   ]
 }

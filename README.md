@@ -4,21 +4,32 @@
 Živá stránka: https://akcizur.github.io/eSh-op/
 # eShop
 
-A lightweight, interactive storefront and product-page theme prototype. Built with React, TypeScript and Vite, with a responsive layout, product configuration, comparison slider and local shopping-bag interaction.
+A local-first browser theme editor with a live browser preview and ZIP export targets for Chrome, Firefox and Opera GX.
 
-## Requirements
+## Features
 
-- Node.js 22 or newer
-- npm
+- Live browser chrome preview with editable colors and light/dark palettes.
+- Graphite, Paper and Mono presets, theme metadata, typography and background patterns (grid, dots, diagonal).
+- Local persistence for theme settings, selected browser, language and editor appearance using `localStorage`.
+- Client-side ZIP export with browser-specific manifests and optional generated PNG assets.
+- No account, API key, backend or external font service required.
+
+## Export targets
+
+- **Chrome:** Manifest V3 theme package. Chrome themes are packaged as extensions and contain no JavaScript or HTML.
+- **Firefox:** Static theme package with light and dark palettes. Themes can be loaded temporarily for local testing; distribution requires Mozilla signing.
+- **Opera GX:** GX Mod package. This is specifically for Opera GX, not standard Opera desktop.
 
 ## Run locally
+
+Requires Node.js 22+ and npm.
 
 ```bash
 npm install
 npm run dev
 ```
 
-Open the local URL printed by Vite (default port: 3000).
+Open the URL printed by Vite (default port 3000).
 
 1. Install dependencies:
    `npm install`
@@ -33,16 +44,14 @@ Košík a katalog jsou na straně klienta; dokončení objednávky zatím vyžad
 ## Build
 
 ```bash
-npm run build
 npm run lint
+npm run build
 ```
-
-The production build is generated in `dist/`.
 
 ## Deployment
 
-The `main` branch is built and deployed automatically to GitHub Pages:
+The `main` branch is deployed to GitHub Pages:
 
 https://akcizur.github.io/eSh-op/
 
-No API key, external AI service, account, or backend is required. Product selection and bag interactions run locally in the browser.
+All theme editing, persistence and ZIP generation run locally in the browser.
