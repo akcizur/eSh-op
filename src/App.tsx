@@ -485,8 +485,26 @@ export default function App() {
             </div>
           </section>
 
-          <section className="editor-section palette-section">
-            <div className="section-label"><span>05</span>{text.colors}<span className="section-mode">{previewModeName}</span></div>
+          <section className="editor-section" data-reveal>
+            <div className="section-label"><span>05</span>{text.pattern}</div>
+            <div className="pattern-picker">
+              {PATTERNS.map((pattern) => (
+                <button
+                  key={pattern.id}
+                  type="button"
+                  className={'pattern-option ' + (config.backgroundPattern === pattern.id ? 'is-active' : '')}
+                  onClick={() => updateConfig('backgroundPattern', pattern.id)}
+                  aria-pressed={config.backgroundPattern === pattern.id}
+                >
+                  <span className={'pattern-swatch pattern-' + pattern.id} />
+                  <span>{locale === 'cs' ? pattern.cs : pattern.en}</span>
+                </button>
+              ))}
+            </div>
+          </section>
+
+          <section className="editor-section palette-section" data-reveal>
+            <div className="section-label"><span>06</span>{text.colors}<span className="section-mode">{previewModeName}</span></div>
             <div className="color-grid">
               {COLOR_FIELDS.map((field) => (
                 <ColorField
@@ -500,7 +518,7 @@ export default function App() {
           </section>
 
           <section className="editor-section last-section">
-            <div className="section-label"><span>06</span>{text.typography}</div>
+            <div className="section-label"><span>07</span>{text.typography}</div>
             <label className="text-field">
               <span>{text.font}</span>
               <select value={config.fontFamily} onChange={(event) => updateConfig('fontFamily', event.currentTarget.value as ThemeConfig['fontFamily'])}>
@@ -541,7 +559,7 @@ export default function App() {
             <span className="preview-mode">{previewModeName.toUpperCase()} MODE</span>
           </div>
 
-          <BrowserPreview target={target} palette={palette} fontFamily={config.fontFamily} copy={text} />
+          <BrowserPreview target={target} palette={palette} fontFamily={config.fontFamily} pattern={config.backgroundPattern} copy={text} />
 
           <div className="workspace-foot" data-reveal>
             <div className="foot-note"><span className="foot-check">✓</span>{text.exportHint}</div>
