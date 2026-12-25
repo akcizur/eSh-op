@@ -267,8 +267,11 @@ function BrowserPreview({
 
 export default function App() {
   const [config, setConfig] = useState<ThemeConfig>(() => readSavedTheme());
-  const [target, setTarget] = useState<BrowserTarget>('chrome');
-  const [locale, setLocale] = useState<Locale>('cs');
+  const [preferences, setPreferences] = useState<EditorPreferences>(() => readSavedPreferences());
+  const { target, locale } = preferences;
+  const setTarget = (value: BrowserTarget) => setPreferences((current) => ({ ...current, target: value }));
+  const setLocale = (value: Locale) => setPreferences((current) => ({ ...current, locale: value }));
+  const updatePreferences = (patch: Partial<EditorPreferences>) => setPreferences((current) => ({ ...current, ...patch }));
   const [toast, setToast] = useState('');
   const [saveState, setSaveState] = useState<'saved' | 'saving'>('saved');
 
@@ -308,6 +311,14 @@ export default function App() {
       lenis.destroy();
     };
   }, []);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('eshop.preferences.v1', JSON.stringify(preferences));
+    } catch {
+      // Keep preferences in memory when browser storage is unavailable.
+    }
+  }, [preferences]);
 
   useEffect(() => {
     setSaveState('saving');
@@ -374,7 +385,7 @@ export default function App() {
   }, [config.fontFamily, text]);
 
   return (
-    <div className="studio-app">
+    <div className="studio-app" data-studio-mode={preferences.mode} style={{ "--studio-accent": preferences.accent } as CSSProperties}>
       <header className="studio-header">
         <a className="studio-brand" href="#top" aria-label="eShop Theme Studio">
           <span className="brand-mark">e</span>
@@ -384,6 +395,17 @@ export default function App() {
         </a>
         <div className="header-right">
           <span className="save-status"><i className={saveState} />{saveState === 'saved' ? text.saved : text.saving}</span>
+          <button
+            type="button"
+            className="studio-mode-toggle"
+            aria-label={text.studioMode}
+            title={text.studioMode}
+            onClick={() => updatePreferences({ mode: preferences.mode === 'dark' ? 'light' : 'dark' })}
+          >{preferences.mode === 'dark' ? '☼' : '◐'}</button>
+          <label className="ui-accent-control" title={text.uiAccent}>
+            <span>UI</span>
+            <input type="color" value={preferences.accent} aria-label={text.uiAccent} onChange={(event) => updatePreferences({ accent: event.currentTarget.value })} />
+          </label>
           <div className="locale-control" aria-label="Language">
             <button type="button" className={locale === 'cs' ? 'is-active' : ''} onClick={() => setLocale('cs')}>CZ</button>
             <button type="button" className={locale === 'en' ? 'is-active' : ''} onClick={() => setLocale('en')}>EN</button>
