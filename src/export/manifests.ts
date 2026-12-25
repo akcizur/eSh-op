@@ -1,4 +1,4 @@
-import type { BrowserTarget, ThemeConfig, ThemePalette } from '../types';
+import type { BackgroundPattern, BrowserTarget, ThemeConfig, ThemePalette } from '../types';
 import { createZip, type ZipFile, downloadBlob } from './zip';
 
 function rgb(hex: string): [number, number, number] {
@@ -40,13 +40,72 @@ function safeName(value: string): string {
   return value.trim().slice(0, 45) || 'eShop Theme';
 }
 
-function chromeManifest(config: ThemeConfig, palette: ThemePalette) {
+async function renderPattern(
+  pattern: BackgroundPattern,
+  palette: ThemePalette
+): Promise<Uint8Array | null> {
+  if (pattern === 'none') return null;
+  const canvas = document.createElement('canvas');
+  canvas.width = 1920;
+  canvas.height = 1080;
+  const context = canvas.getContext('2d');
+  if (!context) throw new Error('Canvas 2D context is unavailable.');
+
+  context.fillStyle = palette.ntpBackground;
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  const [r, g, b] = rgb(palette.ntpText);
+  context.strokeStyle = `rgba(${r}, ${g}, ${b}, 0.095)`;
+  context.fillStyle = `rgba(${r}, ${g}, ${b}, 0.12)`;
+  context.lineWidth = 1;
+
+  if (pattern === 'grid') {
+    for (let x = 0; x <= canvas.width; x += 40) {
+      context.beginPath();
+      context.moveTo(x, 0);
+      context.lineTo(x, canvas.height);
+      context.stroke();
+    }
+    for (let y = 0; y <= canvas.height; y += 40) {
+      context.beginPath();
+      context.moveTo(0, y);
+      context.lineTo(canvas.width, y);
+      context.stroke();
+    }
+  } else if (pattern === 'dots') {
+    for (let x = 12; x < canvas.width; x += 28) {
+      for (let y = 12; y < canvas.height; y += 28) {
+        context.beginPath();
+        context.arc(x, y, 1.15, 0, Math.PI * 2);
+        context.fill();
+      }
+    }
+  } else {
+    context.lineWidth = 1;
+    for (let x = -canvas.height; x < canvas.width + canvas.height; x += 36) {
+      context.beginPath();
+      context.moveTo(x, 0);
+      context.lineTo(x - canvas.height, canvas.height);
+      context.stroke();
+    }
+  }
+
+  const blob = await new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob((result) => {
+      if (result) resolve(result);
+      else reject(new Error('Could not render the pattern image.'));
+    }, 'image/png');
+  });
+  return new Uint8Array(await blob.arrayBuffer());
+}
+
+function chromeManifest(config: ThemeConfig, palette: ThemePalette, includePattern: boolean) {
   return {
     manifest_version: 3,
     name: safeName(config.name),
     version: '1.0.0',
     description: config.description.slice(0, 132),
     theme: {
+      ...(includePattern ? { images: { theme_ntp_background: 'images/ntp_background.png' } } : {}),
       colors: {
         frame: rgb(palette.frame),
         toolbar: rgb(palette.toolbar),
@@ -59,6 +118,7 @@ function chromeManifest(config: ThemeConfig, palette: ThemePalette) {
         ntp_section: rgb(palette.toolbar),
         button_background: rgb(palette.buttonBackground),
       },
+      ...(includePattern ? { properties: { ntp_background_alignment: 'center', ntp_background_repeat: 'no-repeat' } } : {}),
     },
   };
 }
@@ -85,7 +145,7 @@ function firefoxColors(palette: ThemePalette) {
   };
 }
 
-function operaGxManifest(config: ThemeConfig) {
+function operaGxManifest(config: ThemeConfig, includePattern: boolean) {
   const dark = config.dark;
   const light = config.light;
   return {
@@ -106,6 +166,20 @@ function operaGxManifest(config: ThemeConfig) {
             gx_secondary_base: hsl(light.frame),
           },
         },
+        ...(includePattern ? {
+          wallpaper: {
+            dark: {
+              image: 'wallpaper/dark.png',
+              text_color: dark.ntpText,
+              text_shadow: dark.frame,
+            },
+            light: {
+              image: 'wallpaper/light.png',
+              text_color: light.ntpText,
+              text_shadow: light.frame,
+            },
+          },
+        } : {}),
       },
       schema_version: 1,
     },
@@ -113,18 +187,32 @@ function operaGxManifest(config: ThemeConfig) {
   };
 }
 
-export function buildThemeFiles(config: ThemeConfig, target: BrowserTarget): ZipFile[] {
+export async function buildThemeFiles(config: ThemeConfig, target: BrowserTarget): Promise<ZipFile[]> {
+  const pattern = config.backgroundPattern ?? 'none';
+  const includePattern = pattern !== 'none';
+  const files: ZipFile[] = [];
   let manifest: object;
   let instructions: string;
+
   if (target === 'chrome') {
-    manifest = chromeManifest(config, config[config.activeMode]);
+    const activePalette = config[config.activeMode];
+    manifest = chromeManifest(config, activePalette, includePattern);
+    if (includePattern) {
+      const image = await renderPattern(pattern, activePalette);
+      if (image) files.push({ path: 'images/ntp_background.png', content: image });
+    }
     instructions = [
       'Chrome theme package',
       'Open chrome://extensions and enable Developer mode.',
       'Use Pack extension or load the unpacked folder for local testing.',
-      'The package exports the selected light/dark palette.',
+      'The selected light/dark palette is exported.',
+      includePattern ? 'The selected background pattern is included as the New Tab background image.' : 'No background image is included.',
     ].join('\n');
   } else if (target === 'firefox') {
+    if (includePattern) {
+      const image = await renderPattern(pattern, config.light);
+      if (image) files.push({ path: 'images/theme_frame.png', content: image });
+    }
     manifest = {
       manifest_version: 2,
       name: safeName(config.name),
@@ -133,36 +221,51 @@ export function buildThemeFiles(config: ThemeConfig, target: BrowserTarget): Zip
       browser_specific_settings: {
         gecko: { id: `${slug(config.name)}@eshop-theme.local` },
       },
-      theme: { colors: firefoxColors(config.light) },
+      theme: {
+        ...(includePattern ? { images: { theme_frame: 'images/theme_frame.png' } } : {}),
+        colors: firefoxColors(config.light),
+      },
       dark_theme: { colors: firefoxColors(config.dark) },
     };
     instructions = [
       'Firefox static theme package',
       'Open about:debugging, choose This Firefox, then Load Temporary Add-on.',
       'Select manifest.json from the extracted folder for local testing.',
+      'The pattern is used as the theme frame image; Firefox themes do not replace the New Tab page background.',
       'Themes distributed to other users must be signed by Mozilla.',
     ].join('\n');
   } else {
-    manifest = operaGxManifest(config);
+    if (includePattern) {
+      const [darkImage, lightImage] = await Promise.all([
+        renderPattern(pattern, config.dark),
+        renderPattern(pattern, config.light),
+      ]);
+      if (darkImage) files.push({ path: 'wallpaper/dark.png', content: darkImage });
+      if (lightImage) files.push({ path: 'wallpaper/light.png', content: lightImage });
+    }
+    manifest = operaGxManifest(config, includePattern);
     instructions = [
       'Opera GX Mod package',
       'This target is for Opera GX, not standard Opera desktop.',
       'Open opera://extensions, enable Developer mode and load the extracted folder.',
       'Then manage the mod in opera://mods.',
-      'The package exports color themes only; wallpaper, sounds and shaders are not included.',
+      includePattern ? 'The selected pattern is included as light and dark wallpapers.' : 'No wallpaper is included.',
+      'This package exports theme colors and an optional pattern wallpaper; sounds and shaders are not included.',
     ].join('\n');
   }
 
-  const license = 'Generated by eShop Theme Studio. Theme colors and metadata are provided by the author.';
-  return [
+  files.unshift(
     { path: 'manifest.json', content: JSON.stringify(manifest, null, 2) },
-    { path: 'INSTALL.txt', content: instructions },
-    ...(target === 'opera-gx' ? [{ path: 'license.txt', content: license }] : []),
-  ];
+    { path: 'INSTALL.txt', content: instructions }
+  );
+  if (target === 'opera-gx') {
+    files.push({ path: 'license.txt', content: 'Generated by eShop Theme Studio. Theme colors and metadata are provided by the author.' });
+  }
+  return files;
 }
 
-export function exportTheme(config: ThemeConfig, target: BrowserTarget): void {
-  const files = buildThemeFiles(config, target);
+export async function exportTheme(config: ThemeConfig, target: BrowserTarget): Promise<void> {
+  const files = await buildThemeFiles(config, target);
   const archive = createZip(files);
   const filename = `eshop-${slug(config.name)}-${target}.zip`;
   downloadBlob(archive, filename);
