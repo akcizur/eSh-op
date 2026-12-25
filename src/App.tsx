@@ -257,7 +257,9 @@ export default function App() {
   const [toast, setToast] = useState('');
   const [saveState, setSaveState] = useState<'saved' | 'saving'>('saved');
 
-  useEffect(() => { document.documentElement.lang = locale; }, [locale]);\n\n  const text = COPY[locale];
+  useEffect(() => { document.documentElement.lang = locale; }, [locale]);
+
+  const text = COPY[locale];
   const palette = config[config.activeMode];
   const activeBrowser = BROWSER_TARGETS.find((item) => item.id === target)!;
 
