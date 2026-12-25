@@ -11,9 +11,21 @@ export function initSpecsCanvas(canvas: HTMLCanvasElement | null): () => void {
   let rafId = 0;
 
   const resize = () => {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const w = Math.floor(canvas.clientWidth * dpr);
-    const h = Math.floor(canvas.clientHeight * dpr);
+    const rect = canvas.getBoundingClientRect();
+    const cssWidth = rect.width;
+    const cssHeight = rect.height;
+    if (!cssWidth || !cssHeight) return;
+
+    const deviceRatio = Math.min(window.devicePixelRatio || 1, 1.5);
+    const pixelRatio = Math.min(
+      deviceRatio,
+      4096 / cssWidth,
+      4096 / cssHeight,
+      Math.sqrt(6_000_000 / (cssWidth * cssHeight))
+    );
+    const w = Math.max(1, Math.floor(cssWidth * pixelRatio));
+    const h = Math.max(1, Math.floor(cssHeight * pixelRatio));
+
     if (canvas.width !== w || canvas.height !== h) {
       canvas.width = w;
       canvas.height = h;
@@ -31,6 +43,11 @@ export function initSpecsCanvas(canvas: HTMLCanvasElement | null): () => void {
   parent?.addEventListener('pointerenter', onEnter);
   parent?.addEventListener('pointerleave', onLeave);
   window.addEventListener('resize', resize, { passive: true });
+  const resizeObserver = new ResizeObserver(() => {
+    resize();
+    if (prefersReduced) draw();
+  });
+  resizeObserver.observe(canvas);
   resize();
 
   const rings = [
@@ -107,6 +124,7 @@ export function initSpecsCanvas(canvas: HTMLCanvasElement | null): () => void {
 
   return () => {
     cancelAnimationFrame(rafId);
+    resizeObserver.disconnect();
     parent?.removeEventListener('pointerenter', onEnter);
     parent?.removeEventListener('pointerleave', onLeave);
     window.removeEventListener('resize', resize);
