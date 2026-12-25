@@ -1,81 +1,39 @@
-import { useEffect, useMemo, useState, type CSSProperties } from 'react';
-import Lenis from 'lenis';
-import { PRESETS } from './presets';
-import { DEFAULT_THEME, readSavedPreferences, readSavedTheme } from './theme';
-import { exportTheme } from './export/manifests';
-import type { BackgroundPattern, BrowserTarget, EditorPreferences, Locale, ThemeConfig, ThemePalette } from './types';
+import { useMemo, useState } from 'react';
 
-const BROWSER_TARGETS: { id: BrowserTarget; label: string; detail: string }[] = [
-  { id: 'chrome', label: 'Chrome', detail: 'Theme · Manifest V3' },
-  { id: 'firefox', label: 'Firefox', detail: 'Static theme' },
-  { id: 'opera-gx', label: 'Opera GX', detail: 'GX Mod' },
+type Category = 'Vše' | 'USB-C' | 'Lightning' | 'Micro USB';
+
+type Product = {
+  id: number;
+  name: string;
+  from: string;
+  to: string;
+  category: Exclude<Category, 'Vše'>;
+  price: number;
+  color: string;
+  label?: string;
+};
+
+const products: Product[] = [
+  { id: 1, name: 'USB-C → USB-A', from: 'USB-C', to: 'USB-A', category: 'USB-C', price: 149, color: 'lime', label: 'Bestseller' },
+  { id: 2, name: 'Lightning → USB-C', from: 'Lightning', to: 'USB-C', category: 'Lightning', price: 189, color: 'violet', label: 'Novinka' },
+  { id: 3, name: 'USB-C → Micro USB', from: 'USB-C', to: 'Micro USB', category: 'Micro USB', price: 159, color: 'blue' },
+  { id: 4, name: 'USB-A → USB-C', from: 'USB-A', to: 'USB-C', category: 'USB-C', price: 139, color: 'coral' },
 ];
 
-const PATTERNS: { id: BackgroundPattern; cs: string; en: string }[] = [
-  { id: 'none', cs: 'Bez vzoru', en: 'None' },
-  { id: 'grid', cs: 'Mřížka', en: 'Grid' },
-  { id: 'dots', cs: 'Tečky', en: 'Dots' },
-  { id: 'diagonal', cs: 'Diagonála', en: 'Diagonal' },
-];
-
-const COLOR_FIELDS: { key: keyof ThemePalette; cs: string; en: string }[] = [
-  { key: 'frame', cs: 'Rám okna', en: 'Frame' },
-  { key: 'toolbar', cs: 'Panel nástrojů', en: 'Toolbar' },
-  { key: 'activeTab', cs: 'Aktivní karta', en: 'Active tab' },
-  { key: 'inactiveTabText', cs: 'Neaktivní karty', en: 'Inactive tabs' },
-  { key: 'toolbarText', cs: 'Text panelu', en: 'Toolbar text' },
-  { key: 'addressBar', cs: 'Adresní pole', en: 'Address field' },
-  { key: 'addressText', cs: 'Text adresy', en: 'Address text' },
-  { key: 'accent', cs: 'Akcent', en: 'Accent' },
-  { key: 'ntpBackground', cs: 'Pozadí nové karty', en: 'New tab background' },
-  { key: 'ntpText', cs: 'Text nové karty', en: 'New tab text' },
-  { key: 'ntpLink', cs: 'Odkazy', en: 'Links' },
-  { key: 'buttonBackground', cs: 'Pozadí tlačítek', en: 'Button background' },
-];
-
-const COPY = {
-  cs: {
-    eyebrow: 'BROWSER THEME STUDIO',
-    title: 'Editor vzhledu prohlížeče',
-    target: 'CÍLOVÝ PROHLÍŽEČ',
-    theme: 'TÉMA',
-    themeName: 'Název motivu',
-    description: 'Popis',
-    author: 'Autor',
-    appearance: 'VZHLED',
-    presets: 'PŘEDVOLBY',
-    colors: 'BAREVNÁ PALETA',
-    pattern: 'VZOR POZADÍ',
-    typography: 'TYPOGRAFIE',
-    uiAccent: 'BARVA EDITORU',
-    studioMode: 'Přepnout vzhled editoru',
-    font: 'Písmo náhledu',
-    system: 'Systémové',
-    arial: 'Arial',
-    segoe: 'Segoe UI',
-    light: 'Světlý',
-    dark: 'Tmavý',
-    preview: 'Živý náhled',
-    previewNote: 'Změny se promítají okamžitě',
-    reset: 'Obnovit',
-    export: 'Exportovat ZIP',
-    saved: 'Uloženo lokálně',
-    saving: 'Ukládám…',
-    exportReady: 'Balíček byl vytvořen.',
-    resetDone: 'Výchozí motiv obnoven.',
-    tabs: 'Karty',
-    address: 'Hledat nebo zadat adresu',
-    bookmarks: 'Záložky',
-    discover: 'Objevujte bez rušení.',
-    sub: 'Jeden motiv. Konzistentní prostředí napříč celým prohlížečem.',
-    read: 'Přečíst více',
-    latest: 'Pracovní prostor',
-    design: 'Design systém',
-    sample: 'Ukázková stránka',
-    colorMode: 'Barevný režim',
-    operaNotice: 'Export Opera GX vytváří GX Mod. Standardní Opera nepoužívá tento formát.',
-    exportHint: 'ZIP obsahuje manifest a stručný návod k instalaci.',
-    previewBrowser: 'Náhled rozhraní',
+const categories: Category[] = ['Vše', 'USB-C', 'Lightning', 'Micro USB'];
+const money = new Intl.NumberFormat('cs-CZ', { style: 'currency', currency: 'CZK', maximumFractionDigits: 0 });
+const SHOWCASE_STAGES = [
+  {
+    src: 'https://www.gstatic.com/aistudio/starter-apps/flask-applet/flask-showcase-studio.webp',
+    alt: 'Material Flask standing on honed dark basalt slate in an architectural studio',
+    title: 'Alpine Sage Matte',
+    sub: 'Powder-coated 18/8 stainless steel',
+  },
+  {
+    src: 'https://www.gstatic.com/aistudio/starter-apps/flask-applet/flask-showcase-river.webp',
+    alt: 'Material Flask on a sunlit cedar picnic table beside a clear mountain river',
+    title: 'Made for the Outside',
+    sub: 'Zero condensation from morning trails to sunny riverbanks',
   },
   en: {
     eyebrow: 'BROWSER THEME STUDIO',
@@ -344,127 +302,299 @@ export default function App() {
     setConfig((current) => ({ ...current, [key]: value }));
   };
 
-  const updateColor = (key: keyof ThemePalette, value: string) => {
-    setConfig((current) => ({
-      ...current,
-      [current.activeMode]: { ...current[current.activeMode], [key]: value },
-    }));
-  };
-
-  const applyPreset = (presetId: string) => {
-    const preset = PRESETS.find((item) => item.id === presetId);
-    if (!preset) return;
-    setConfig((current) => ({
-      ...current,
-      light: { ...preset.light },
-      dark: { ...preset.dark },
-    }));
-  };
-
-  const previewModeName = config.activeMode === 'dark' ? text.dark : text.light;
-
-  const exportPackage = async () => {
-    try {
-      await exportTheme(config, target);
-      setToast(text.exportReady);
-    } catch (error) {
-      console.error('Theme export failed:', error);
-      setToast(locale === 'cs' ? 'Export se nepodařil. Zkuste to znovu.' : 'Export failed. Please try again.');
-    }
-  };
-
-  const resetTheme = () => {
-    setConfig({ ...DEFAULT_THEME, light: { ...DEFAULT_THEME.light }, dark: { ...DEFAULT_THEME.dark } });
-    setToast(text.resetDone);
-  };
-
-  const fontName = useMemo(() => {
-    if (config.fontFamily === 'arial') return text.arial;
-    if (config.fontFamily === 'segoe') return text.segoe;
-    return text.system;
-  }, [config.fontFamily, text]);
-
+function Logo() {
   return (
-    <div className="studio-app" data-studio-mode={preferences.mode} style={{ "--studio-accent": preferences.accent } as CSSProperties}>
-      <header className="studio-header">
-        <a className="studio-brand" href="#top" aria-label="eShop Theme Studio">
-          <span className="brand-mark">e</span>
-          <span className="brand-name">eShop</span>
-          <span className="brand-divider" />
-          <span className="brand-product">THEME STUDIO</span>
-        </a>
-        <div className="header-right">
-          <span className="save-status"><i className={saveState} />{saveState === 'saved' ? text.saved : text.saving}</span>
-          <button
-            type="button"
-            className="studio-mode-toggle"
-            aria-label={text.studioMode}
-            title={text.studioMode}
-            onClick={() => updatePreferences({ mode: preferences.mode === 'dark' ? 'light' : 'dark' })}
-          >{preferences.mode === 'dark' ? '☼' : '◐'}</button>
-          <label className="ui-accent-control" title={text.uiAccent}>
-            <span>UI</span>
-            <input type="color" value={preferences.accent} aria-label={text.uiAccent} onChange={(event) => updatePreferences({ accent: event.currentTarget.value })} />
-          </label>
-          <div className="locale-control" aria-label="Language">
-            <button type="button" className={locale === 'cs' ? 'is-active' : ''} onClick={() => setLocale('cs')}>CZ</button>
-            <button type="button" className={locale === 'en' ? 'is-active' : ''} onClick={() => setLocale('en')}>EN</button>
+    <a className="brand" href="#" aria-label="OBLYROH — domů">
+      <span className="brand-symbol" aria-hidden="true"><i /><i /><i /></span>
+      <span>OBLYROH<span className="brand-period">.</span></span>
+    </a>
+  );
+}
+
+function AdapterArt({ product, large = false }: { product: Product; large?: boolean }) {
+  return (
+    <div className={`adapter-art ${product.color}${large ? ' adapter-art-large' : ''}`} aria-hidden="true">
+      <span className="art-orbit orbit-one" />
+      <span className="art-orbit orbit-two" />
+      <div className="connector connector-source"><span className="plug-tip" /><span className="plug-neck" /><span className="plug-body"><i /><i /><i /></span></div>
+      <div className="adapter-bridge"><span /></div>
+      <div className="connector connector-target"><span className="plug-tip" /><span className="plug-neck" /><span className="plug-body"><i /><i /><i /></span></div>
+      <span className="art-plus">+</span>
+    </div>
+  );
+}
+
+function Header({ cartCount, onCart, search, setSearch }: {
+  cartCount: number;
+  onCart: () => void;
+  search: string;
+  setSearch: (value: string) => void;
+}) {
+  const [searchOpen, setSearchOpen] = useState(false);
+  return (
+    <>
+      <div className="announcement"><span className="announcement-spark">✳</span> Doprava zdarma od 699 Kč <span className="announcement-divider">·</span> Malá redukce, velký rozdíl</div>
+      <header className="site-header">
+        <div className="header-inner">
+          <Logo />
+          <nav className="main-nav" aria-label="Hlavní navigace">
+            <a href="#produkty">Redukce</a>
+            <a href="#vyhody">Proč OBLYROH</a>
+            <a href="#kontakt">Kontakt</a>
+          </nav>
+          <div className="header-actions">
+            {searchOpen && <label className="search-field"><span className="sr-only">Hledat redukci</span><input autoFocus value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Co hledáte?" onKeyDown={(event) => event.key === 'Escape' && setSearchOpen(false)} /></label>}
+            <button className="icon-button search-toggle" aria-label={searchOpen ? 'Zavřít hledání' : 'Otevřít hledání'} onClick={() => setSearchOpen((open) => !open)}><SearchIcon /></button>
+            <button className="cart-button" onClick={onCart} aria-label={`Košík, ${cartCount} položek`}><CartIcon /><span className="cart-label">Košík</span><span className="cart-count">{cartCount}</span></button>
           </div>
         </div>
       </header>
+    </>
+  );
+}
 
-      <div className="studio-layout" id="top">
-        <aside className="editor-sidebar">
-          <div className="sidebar-heading" data-reveal>
-            <span className="section-index">01 / SETUP</span>
-            <h1>{text.title}</h1>
+function SearchIcon() {
+  return <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 4 4" /></svg>;
+}
+      <main>
+        {/* SECTION 1: Asymmetric Split Hero */}
+        <section id="hero" className="hero">
+          <canvas
+            ref={heroCanvasRef}
+            id="hero-gl-canvas"
+            className="hero-canvas"
+            aria-hidden="true"
+          />
+
+          <div className="container hero-grid">
+            <div className="hero-copy" data-reveal>
+              <h1 className="hero-title">Built for altitude.</h1>
+              <p className="hero-sub">
+                A sturdy stainless steel bottle made for long trail days and
+                everyday commutes, keeping drinks cold or steaming without ever
+                sweating in your bag.
+              </p>
+
+function CartIcon() {
+  return <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 4h2l2.2 11.1a2 2 0 0 0 2 1.6h8.4a2 2 0 0 0 1.9-1.4L21 9H6" /><circle cx="10" cy="20" r="1" /><circle cx="18" cy="20" r="1" /></svg>;
+}
+
+function ProductCard({ product, addToCart }: { product: Product; addToCart: (product: Product) => void }) {
+  return (
+    <article className="product-card">
+      <div className="product-visual">
+        <AdapterArt product={product} />
+        {product.label && <span className={`product-badge ${product.label === 'Novinka' ? 'badge-new' : ''}`}>{product.label}</span>}
+        <button className="quick-add" onClick={() => addToCart(product)} aria-label={`Přidat ${product.name} do košíku`}>+</button>
+      </div>
+      <div className="product-info">
+        <div className="product-category">{product.from} <span>→</span> {product.to}</div>
+        <h3>{product.name}</h3>
+        <div className="product-bottom"><strong>{money.format(product.price)}</strong><button className="add-link" onClick={() => addToCart(product)}>Přidat <span>↗</span></button></div>
+      </div>
+    </article>
+  );
+}
+            <div className="hero-stage" data-reveal ref={heroStageRef} id="hero-stage">
+              <div
+                className="flask-tilt-wrap"
+                ref={tiltWrapRef}
+                id="flask-tilt-wrap"
+              >
+                <img
+                  src="https://www.gstatic.com/aistudio/starter-apps/flask-applet/flask-cutout.webp"
+                  alt="Material Flask 950 ml in matte olive-sage green powder coat with black chug lid"
+                  className="flask-hero-img"
+                  id="hero-flask-img"
+                  data-finish={finish}
+                  width={519}
+                  height={940}
+                />
+              </div>
+              <div className="flask-shadow" ref={shadowRef} aria-hidden="true" />
+
+function CartDrawer({ items, close, changeQuantity }: {
+  items: { product: Product; quantity: number }[];
+  close: () => void;
+  changeQuantity: (id: number, difference: number) => void;
+}) {
+  const total = items.reduce((sum, item) => sum + item.product.price * item.quantity, 0);
+  return (
+    <div className="drawer-layer" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && close()}>
+      <aside className="cart-drawer" role="dialog" aria-modal="true" aria-labelledby="cart-title">
+        <div className="drawer-header"><div><span className="eyebrow">VÁŠ VÝBĚR</span><h2 id="cart-title">Košík <span>({items.reduce((sum, item) => sum + item.quantity, 0)})</span></h2></div><button className="close-button" onClick={close} aria-label="Zavřít košík">×</button></div>
+        {items.length === 0 ? <div className="empty-cart"><span className="empty-icon">↗</span><h3>Zatím je tu prázdno.</h3><p>Najděte tu správnou redukci a propojte, co patří k sobě.</p><button className="button button-dark" onClick={close}>Prohlédnout redukce <span>↗</span></button></div> :
+          <><div className="cart-items">{items.map(({ product, quantity }) => <div className="cart-item" key={product.id}><AdapterArt product={product} /><div className="cart-item-info"><span>{product.from} → {product.to}</span><strong>{product.name}</strong><b>{money.format(product.price * quantity)}</b><div className="quantity"><button aria-label={`Odebrat jeden kus ${product.name}`} onClick={() => changeQuantity(product.id, -1)}>−</button><span>{quantity}</span><button aria-label={`Přidat jeden kus ${product.name}`} onClick={() => changeQuantity(product.id, 1)}>+</button></div></div></div>)}</div>
+            <div className="cart-summary"><div><span>Mezisoučet</span><strong>{money.format(total)}</strong></div><p>Objednávky a platby zatím nejsou propojené.</p><button className="button button-dark button-wide" disabled>Objednávkový formulář připravujeme</button></div></>}
+      </aside>
+    </div>
+  );
+}
+
+function App() {
+  const [category, setCategory] = useState<Category>('Vše');
+  const [search, setSearch] = useState('');
+  const [cart, setCart] = useState<{ product: Product; quantity: number }[]>([]);
+  const [cartOpen, setCartOpen] = useState(false);
+  const [notice, setNotice] = useState('');
+
+  const visibleProducts = useMemo(() => products.filter((product) => {
+    const matchesCategory = category === 'Vše' || product.category === category;
+    const matchesSearch = `${product.name} ${product.from} ${product.to}`.toLowerCase().includes(search.trim().toLowerCase());
+    return matchesCategory && matchesSearch;
+  }), [category, search]);
+  const cartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
+
+  function addToCart(product: Product) {
+    setCart((items) => {
+      const existing = items.find((item) => item.product.id === product.id);
+      return existing
+        ? items.map((item) => item.product.id === product.id ? { ...item, quantity: item.quantity + 1 } : item)
+        : [...items, { product, quantity: 1 }];
+    });
+    setNotice(`${product.name} přidáno do košíku`);
+    window.setTimeout(() => setNotice(''), 2600);
+  }
+
+  function changeQuantity(id: number, difference: number) {
+    setCart((items) => items.map((item) => item.product.id === id ? { ...item, quantity: item.quantity + difference } : item).filter((item) => item.quantity > 0));
+  }
+
+  return (
+    <>
+      <Header cartCount={cartCount} onCart={() => setCartOpen(true)} search={search} setSearch={setSearch} />
+      <main>
+        <section className="hero" aria-labelledby="hero-title">
+          <div className="hero-grid">
+            <div className="hero-copy"><span className="eyebrow hero-eyebrow"><span className="eyebrow-dot" /> PŘIPOJENÍ BEZ KOMPROMISŮ</span>
+              <h1 id="hero-title">Ať do sebe<br />věci <span>zapadnou.</span></h1>
+              <p>Malé redukce. Velká kompatibilita. Propojíme vaše zařízení bez zbytečných komplikací.</p>
+              <a className="button button-lime" href="#produkty">Najít svou redukci <span>↗</span></a>
+              <div className="hero-proof"><span className="proof-mark">✓</span> Vše, co potřebujete. Nic navíc.</div>
+            </div>
+            <div className="hero-art-wrap"><div className="hero-sticker">MALÉ<br />ALE<br /><b>ŠIKOVNÉ</b><span>✳</span></div><AdapterArt product={products[0]} large /><div className="hero-caption"><span>USB-C</span><span className="caption-line" /><span>USB-A</span></div><span className="hero-spark spark-a">✳</span><span className="hero-spark spark-b">✳</span></div>
           </div>
+          <div className="hero-bottom"><span>TECH, KTERÁ SI ROZUMÍ.</span><span>01 — 04 <i /></span></div>
+        </section>
 
-          <section className="editor-section" data-reveal>
-            <div className="section-label"><span>01</span>{text.target}</div>
-            <div className="target-list">
-              {BROWSER_TARGETS.map((browser) => (
-                <button
-                  key={browser.id}
-                  type="button"
-                  className={`target-option ${target === browser.id ? 'is-active' : ''}`}
-                  onClick={() => setTarget(browser.id)}
-                  aria-pressed={target === browser.id}
-                >
-                  <span className={`target-symbol ${browser.id}`}>{browser.id === 'chrome' ? 'C' : browser.id === 'firefox' ? 'F' : 'G'}</span>
-                  <span className="target-copy"><strong>{browser.label}</strong><small>{browser.detail}</small></span>
-                  <span className="target-check">{target === browser.id ? '✓' : ''}</span>
-                </button>
-              ))}
-            </div>
-            {target === 'opera-gx' && <p className="compatibility-note">{text.operaNotice}</p>}
-          </section>
+        <section className="benefit-strip" id="vyhody" aria-label="Výhody OBLYROH">
+          <div><span className="benefit-icon">↗</span><p><strong>Propojí bez řečí</strong><small>Jednoduše. Tak, jak má.</small></p></div>
+          <div><span className="benefit-icon">✳</span><p><strong>Malý formát, velká věc</strong><small>Šikovný doplněk do kapsy.</small></p></div>
+          <div><span className="benefit-icon">♡</span><p><strong>Pečlivě vybráno</strong><small>Jen redukce, co dávají smysl.</small></p></div>
+        </section>
 
-          <section className="editor-section" data-reveal>
-            <div className="section-label"><span>02</span>{text.theme}</div>
-            <div className="form-stack">
-              <label className="text-field">
-                <span>{text.themeName}</span>
-                <input value={config.name} maxLength={45} onChange={(event) => updateConfig('name', event.currentTarget.value)} />
-              </label>
-              <label className="text-field">
-                <span>{text.description}</span>
-                <input value={config.description} maxLength={132} onChange={(event) => updateConfig('description', event.currentTarget.value)} />
-              </label>
-              <label className="text-field">
-                <span>{text.author}</span>
-                <input value={config.author} maxLength={48} onChange={(event) => updateConfig('author', event.currentTarget.value)} />
-              </label>
-            </div>
-          </section>
+        <section className="products-section" id="produkty" aria-labelledby="products-title">
+          <div className="section-heading"><div><span className="eyebrow">VYBERTE SI SVÉ SPOJENÍ</span><h2 id="products-title">Správná redukce.<br /><span>Žádné drama.</span></h2></div><p>Od USB-C po Micro USB — vyberte si adaptér, který dá vašim zařízením společnou řeč.</p></div>
+          <div className="catalog-controls"><div className="category-tabs" role="group" aria-label="Filtrovat podle typu konektoru">{categories.map((item) => <button key={item} className={category === item ? 'category-tab is-active' : 'category-tab'} aria-pressed={category === item} onClick={() => setCategory(item)}>{item}</button>)}</div><span className="result-count">{visibleProducts.length} {visibleProducts.length === 1 ? 'produkt' : visibleProducts.length < 5 ? 'produkty' : 'produktů'}</span></div>
+          {visibleProducts.length > 0 ? <div className="product-grid">{visibleProducts.map((product) => <ProductCard key={product.id} product={product} addToCart={addToCart} />)}</div> : <div className="no-results"><span>↗</span><p>Tuhle kombinaci jsme nenašli. Zkuste jiné hledání.</p></div>}
+        </section>
 
-          <section className="editor-section" data-reveal>
-            <div className="section-label"><span>03</span>{text.appearance}</div>
-            <div className="mode-row">
-              <span className="mode-label">{text.colorMode}</span>
-              <div className="mode-switch">
-                <button type="button" className={config.activeMode === 'light' ? 'is-active' : ''} onClick={() => updateConfig('activeMode', 'light')}>{text.light}</button>
-                <button type="button" className={config.activeMode === 'dark' ? 'is-active' : ''} onClick={() => updateConfig('activeMode', 'dark')}>{text.dark}</button>
+        <section className="compatibility">
+          <div className="compat-copy"><span className="eyebrow">JEDNODUCHÉ JAKO A → B</span><h2>Dvě koncovky.<br /><span>Spousta možností.</span></h2><p>Nejste si jistí, co potřebujete? Začněte tím, co máte, a vyberte konektor, který hledáte. Správná redukce už na vás čeká.</p><a href="#produkty" className="text-link">Prohlédnout všechny redukce <span>↗</span></a></div>
+          <div className="compat-visual"><span className="compat-label label-left">ZAŘÍZENÍ, KTERÉ MÁTE</span><div className="compat-card"><span className="compat-port port-usbc"><i /><i /><i /></span><span className="compat-arrow">⟶</span><span className="compat-port port-usba"><i /><i /><i /></span></div><span className="compat-label label-right">KONEKTOR, KTERÝ POTŘEBUJETE</span><span className="compat-spark">✳</span></div>
+        </section>
+        {/* SECTION 3: Interactive Thermal Comparison Slider */}
+        <section id="thermal" className="thermal-section">
+          <div className="container thermal-grid">
+            <div
+              className="comparison-wrap" data-reveal
+              ref={compWrapRef}
+              id="comparison-wrap"
+              onPointerDown={handleCompPointerDown}
+              onPointerMove={handleCompPointerMove}
+              onPointerUp={handleCompPointerUp}
+              onPointerCancel={handleCompPointerUp}
+            >
+              <div className="comparison-layer comparison-hot">
+                <img
+                  src="https://www.gstatic.com/aistudio/starter-apps/flask-applet/flask-thermal-hot.webp"
+                  alt="Material Flask in warm alpine sunrise light"
+                  className="comparison-img"
+                />
+              </div>
+
+              <div
+                className="comparison-layer comparison-cold"
+                id="comparison-cold"
+                style={{
+                  clipPath: `inset(0 ${100 - splitPct}% 0 0)`,
+                  transition: splitAnimate
+                    ? 'clip-path 380ms var(--ease-out)'
+                    : 'none',
+                }}
+              >
+                <img
+                  src="https://www.gstatic.com/aistudio/starter-apps/flask-applet/flask-thermal-cold.webp"
+                  alt="Material Flask dry on frost-covered alpine ledge in sub-zero air"
+                  className="comparison-img"
+                />
+              </div>
+
+              <div
+                className={`comparison-handle${
+                  splitPct <= 2 || splitPct >= 98 ? ' is-edge' : ''
+                }`}
+                id="comparison-handle"
+                role="slider"
+                tabIndex={0}
+                aria-label="Compare cold and hot insulation"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={Math.round(splitPct)}
+                style={{
+                  left: `clamp(22px, ${splitPct}%, calc(100% - 22px))`,
+                  transition: splitAnimate
+                    ? 'left 380ms var(--ease-out)'
+                    : 'none',
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'ArrowLeft') updateSplit(splitPct - 8, true);
+                  if (e.key === 'ArrowRight') updateSplit(splitPct + 8, true);
+                }}
+              >
+                <div className="handle-line" />
+                <div className="handle-knob">
+                  <svg
+                    width="19"
+                    height="19"
+                    viewBox="0 0 256 256"
+                    fill="none"
+                    aria-hidden="true"
+                  >
+                    <polyline
+                      points="176 144 208 176 176 208"
+                      stroke="currentColor"
+                      strokeWidth="20"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                    <line
+                      x1="48"
+                      y1="176"
+                      x2="208"
+                      y2="176"
+                      stroke="currentColor"
+                      strokeWidth="20"
+                      strokeLinecap="round"
+                    />
+                    <polyline
+                      points="80 112 48 80 80 48"
+                      stroke="currentColor"
+                      strokeWidth="20"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                    <line
+                      x1="208"
+                      y1="80"
+                      x2="48"
+                      y2="80"
+                      stroke="currentColor"
+                      strokeWidth="20"
+                      strokeLinecap="round"
+                    />
+                  </svg>
+                </div>
               </div>
             </div>
           </section>
@@ -549,26 +679,24 @@ export default function App() {
               </button>
             </div>
           </div>
+        </section>
+      </main>
 
-          <div className="preview-meta" data-reveal>
-            <div className="preview-meta-left">
-              <span className="meta-dot" />
-              <strong>{activeBrowser.label}</strong>
-              <span>{activeBrowser.detail}</span>
-            </div>
-            <span className="preview-mode">{previewModeName.toUpperCase()} MODE</span>
-          </div>
+      <footer className="site-footer">
+        <div className="container footer-inner" data-reveal>
+          <span className="footer-brand">Material</span>
+          <span className="footer-tag">Built for altitude.</span>
+          <span className="footer-copy">© 2026 Material</span>
+        </div>
+      </footer>
 
-          <BrowserPreview target={target} palette={palette} fontFamily={config.fontFamily} pattern={config.backgroundPattern} copy={text} />
-
-          <div className="workspace-foot" data-reveal>
-            <div className="foot-note"><span className="foot-check">✓</span>{text.exportHint}</div>
-            <div className="foot-credit">{fontName} <span>·</span> {config.name || 'Untitled theme'}</div>
-          </div>
-        </main>
-      </div>
-
-      {toast && <div className="toast-message" role="status">{toast}</div>}
-    </div>
+        <section className="newsletter" id="kontakt"><span className="newsletter-spark">✳</span><div><span className="eyebrow">OBČAS DOBRÉ SPOJENÍ</span><h2>Novinky bez <span>spamu.</span></h2><p>Jen nové vychytávky a občas něco navíc. Žádné zbytečnosti.</p></div><a className="button button-light" href="mailto:ahoj@oblyroh.cz">Napište nám <span>↗</span></a></section>
+      </main>
+      <footer className="site-footer"><div className="footer-main"><Logo /><p>Malé věci, které spojují.<br />OBLYROH — technika s lehkostí.</p><a href="mailto:ahoj@oblyroh.cz">ahoj@oblyroh.cz <span>↗</span></a></div><div className="footer-bottom"><span>© 2026 OBLYROH. Všechna práva vyhrazena.</span><span>Navrženo pro každodenní spojení <b>✳</b></span></div></footer>
+      {notice && <div className="toast" role="status"><span>✓</span>{notice}<button onClick={() => setCartOpen(true)}>Zobrazit košík ↗</button></div>}
+      {cartOpen && <CartDrawer items={cart} close={() => setCartOpen(false)} changeQuantity={changeQuantity} />}
+    </>
   );
 }
+
+export default App;
