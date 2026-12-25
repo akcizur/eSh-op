@@ -1,6 +1,11 @@
 {
-  "name": "3D Product Landing Page Template",
-  "description": "Interactive 3D product landing page template with WebGL scroll scenes, product-angle chapters, a thermal comparison slider, and finish configurator.",
+  "name": "eShop",
+  "description": "A lightweight responsive storefront prototype with product configuration and interactive shopping bag.",
   "requestFramePermissions": [],
-  "majorCapabilities": []
+  "majorCapabilities": [
+    "Responsive storefront UI",
+    "Product finish and size configuration",
+    "Interactive product comparison",
+    "Local shopping bag"
+  ]
 }
