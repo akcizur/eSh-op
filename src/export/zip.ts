@@ -1,6 +1,6 @@
 export interface ZipFile {
   path: string;
-  content: string;
+  content: string | Uint8Array;
 }
 
 const encoder = new TextEncoder();
@@ -35,7 +35,7 @@ export function createZip(files: ZipFile[]): Blob {
 
   for (const file of files) {
     const name = encoder.encode(file.path);
-    const data = encoder.encode(file.content);
+    const data = typeof file.content === 'string' ? encoder.encode(file.content) : file.content;
     const checksum = crc32(data);
 
     const local = new Uint8Array(30 + name.length + data.length);
