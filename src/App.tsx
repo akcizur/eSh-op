@@ -171,7 +171,7 @@ function BrowserPreview({
   const browserName = target === 'opera-gx' ? 'Opera GX' : target === 'firefox' ? 'Firefox' : 'Chrome';
 
   return (
-    <div className={`browser-window browser-${target}`} style={style}>
+    <div className={`browser-window browser-${target}`} data-reveal style={style}>
       <div className="browser-tabbar">
         <div className="window-controls" aria-hidden="true">
           <span /><span /><span />
@@ -262,6 +262,21 @@ export default function App() {
   const text = COPY[locale];
   const palette = config[config.activeMode];
   const activeBrowser = BROWSER_TARGETS.find((item) => item.id === target)!;
+
+  useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const elements = document.querySelectorAll<HTMLElement>('[data-reveal]');
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          entry.target.classList.toggle('is-visible', entry.isIntersecting);
+        });
+      },
+      { threshold: 0.08, rootMargin: '0px 0px -7% 0px' }
+    );
+    elements.forEach((element) => observer.observe(element));
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -363,12 +378,12 @@ export default function App() {
 
       <div className="studio-layout" id="top">
         <aside className="editor-sidebar">
-          <div className="sidebar-heading">
+          <div className="sidebar-heading" data-reveal>
             <span className="section-index">01 / SETUP</span>
             <h1>{text.title}</h1>
           </div>
 
-          <section className="editor-section">
+          <section className="editor-section" data-reveal>
             <div className="section-label"><span>01</span>{text.target}</div>
             <div className="target-list">
               {BROWSER_TARGETS.map((browser) => (
@@ -388,7 +403,7 @@ export default function App() {
             {target === 'opera-gx' && <p className="compatibility-note">{text.operaNotice}</p>}
           </section>
 
-          <section className="editor-section">
+          <section className="editor-section" data-reveal>
             <div className="section-label"><span>02</span>{text.theme}</div>
             <div className="form-stack">
               <label className="text-field">
@@ -406,7 +421,7 @@ export default function App() {
             </div>
           </section>
 
-          <section className="editor-section">
+          <section className="editor-section" data-reveal>
             <div className="section-label"><span>03</span>{text.appearance}</div>
             <div className="mode-row">
               <span className="mode-label">{text.colorMode}</span>
@@ -417,7 +432,7 @@ export default function App() {
             </div>
           </section>
 
-          <section className="editor-section">
+          <section className="editor-section" data-reveal>
             <div className="section-label"><span>04</span>{text.presets}</div>
             <div className="preset-list">
               {PRESETS.map((preset) => (
@@ -466,7 +481,7 @@ export default function App() {
         </aside>
 
         <main className="workspace">
-          <div className="workspace-heading">
+          <div className="workspace-heading" data-reveal>
             <div>
               <span className="section-index">PREVIEW / 01</span>
               <h2>{text.preview}</h2>
@@ -480,7 +495,7 @@ export default function App() {
             </div>
           </div>
 
-          <div className="preview-meta">
+          <div className="preview-meta" data-reveal>
             <div className="preview-meta-left">
               <span className="meta-dot" />
               <strong>{activeBrowser.label}</strong>
@@ -491,7 +506,7 @@ export default function App() {
 
           <BrowserPreview target={target} palette={palette} fontFamily={config.fontFamily} copy={text} />
 
-          <div className="workspace-foot">
+          <div className="workspace-foot" data-reveal>
             <div className="foot-note"><span className="foot-check">✓</span>{text.exportHint}</div>
             <div className="foot-credit">{fontName} <span>·</span> {config.name || 'Untitled theme'}</div>
           </div>
