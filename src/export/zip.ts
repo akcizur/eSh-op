@@ -91,9 +91,10 @@ export function createZip(files: ZipFile[]): Blob {
   endView.setUint32(16, localOffset, true);
   endView.setUint16(20, 0, true);
 
-  return new Blob([join([...localParts, centralDirectory, end])], {
-    type: 'application/zip',
-  });
+  const bytes = join([...localParts, centralDirectory, end]);
+  const buffer = new ArrayBuffer(bytes.byteLength);
+  new Uint8Array(buffer).set(bytes);
+  return new Blob([buffer], { type: 'application/zip' });
 }
 
 export function downloadBlob(blob: Blob, filename: string): void {
