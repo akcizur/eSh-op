@@ -102,6 +102,34 @@ async function renderPattern(
   return new Uint8Array(await blob.arrayBuffer());
 }
 
+async function renderOperaIcon(config: ThemeConfig): Promise<Uint8Array> {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 512;
+  const context = canvas.getContext('2d');
+  if (!context) throw new Error('Canvas 2D context is unavailable.');
+
+  context.fillStyle = config.dark.frame;
+  context.fillRect(0, 0, 512, 512);
+  context.fillStyle = config.dark.accent;
+  context.beginPath();
+  context.arc(256, 256, 190, 0, Math.PI * 2);
+  context.fill();
+  context.fillStyle = config.dark.frame;
+  context.font = '700 260px system-ui, sans-serif';
+  context.textAlign = 'center';
+  context.textBaseline = 'middle';
+  context.fillText('e', 250, 258);
+
+  const blob = await new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob((result) => {
+      if (result) resolve(result);
+      else reject(new Error('Could not render the Opera GX mod icon.'));
+    }, 'image/png');
+  });
+  return new Uint8Array(await blob.arrayBuffer());
+}
+
 function chromeManifest(config: ThemeConfig, palette: ThemePalette, includePattern: boolean) {
   return {
     manifest_version: 3,
@@ -156,6 +184,7 @@ function operaGxManifest(config: ThemeConfig, includePattern: boolean) {
     name: safeName(config.name),
     description: config.description,
     developer: { name: config.author || 'eShop user' },
+    icons: { '512': 'icon_512.png' },
     manifest_version: 3,
     mod: {
       license: 'license.txt',
@@ -246,6 +275,7 @@ export async function buildThemeFiles(config: ThemeConfig, target: BrowserTarget
       'Themes distributed to other users must be signed by Mozilla.',
     ].join('\n');
   } else {
+    files.push({ path: 'icon_512.png', content: await renderOperaIcon(config) });
     if (includePattern) {
       const [darkImage, lightImage] = await Promise.all([
         renderPattern(pattern, config.dark),
